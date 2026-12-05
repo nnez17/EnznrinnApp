@@ -1,16 +1,12 @@
 #Environment Variables
 .env
 
-#Node Modules
-node_modules
-
 #Ide
 .idea
 
-#Expo
-.expo
-dist
-eas.json
+#Node / Bun (drizzle tooling + turbo)
+node_modules/
+.turbo/
 
 #Agents
 AGENTS.md
@@ -18,7 +14,7 @@ AGENTS.md
 cc/
 
 #Go
-backend/server
+apps/api/bin/
 *.exe
 
 #Logs

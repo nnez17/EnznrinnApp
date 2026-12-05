@@ -1,0 +1,10 @@
+{
+  "name": "@enznrinn/mobile",
+  "private": true,
+  "scripts": {
+    "build": "bun scripts/flutter.ts build apk --debug",
+    "check": "bun scripts/flutter.ts analyze",
+    "test": "bun scripts/flutter.ts test",
+    "dev": "bun scripts/flutter.ts run"
+  }
+}

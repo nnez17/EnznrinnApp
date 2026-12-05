@@ -1,0 +1,10 @@
+{
+  "name": "@enznrinn/api",
+  "private": true,
+  "scripts": {
+    "build": "go build -o bin/server ./cmd/server",
+    "check": "go vet ./...",
+    "test": "go test ./...",
+    "dev": "go run ./cmd/server"
+  }
+}
