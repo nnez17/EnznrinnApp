@@ -155,7 +155,7 @@ class _LiquidGlassNavBar extends StatefulWidget {
 }
 
 class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const _barHeight = 60.0;
   static const _padding = EdgeInsets.symmetric(horizontal: 6, vertical: 4);
   static const _shadows = [
@@ -177,7 +177,18 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
     upperBound: (_destinations.length - 1).toDouble(),
     value: widget.currentIndex.toDouble(),
   );
+  late final AnimationController _loupe = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    reverseDuration: const Duration(milliseconds: 240),
+  );
   bool _dragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pos.addStatusListener(_onPosStatus);
+  }
 
   @override
   void didUpdateWidget(_LiquidGlassNavBar oldWidget) {
@@ -189,21 +200,39 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
 
   @override
   void dispose() {
-    _pos.dispose();
+    _pos
+      ..removeStatusListener(_onPosStatus)
+      ..dispose();
+    _loupe.dispose();
     super.dispose();
+  }
+
+  void _onPosStatus(AnimationStatus status) {
+    if (!status.isAnimating && !_dragging) {
+      _loupe.reverse();
+    }
   }
 
   void _animateTo(int index) {
     final target = index.toDouble().clamp(0.0, (_destinations.length - 1).toDouble());
     if (MediaQuery.disableAnimationsOf(context)) {
       _pos.value = target;
+      _loupe.value = 0;
       return;
+    }
+    if ((_pos.value - target).abs() > 0.01) {
+      _loupe.forward();
     }
     _pos.animateTo(
       target,
-      duration: const Duration(milliseconds: 280),
+      duration: const Duration(milliseconds: 340),
       curve: Curves.easeOutCubic,
     );
+  }
+
+  void _selectTab(int index) {
+    _animateTo(index);
+    widget.onSelect(index);
   }
 
   int _indexAt(double dx, double width) {
@@ -225,7 +254,6 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final brightness = colors.brightness;
     final dark = colors.isDark;
     final platterColor =
         dark ? const Color(0x26FFFFFF) : const Color(0x14000000);
@@ -239,16 +267,15 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
 
         return LiquidGlassLayer(
           useBackdropGroup: BackdropGroup.of(context) != null,
-          settings: LiquidGlassSettings.ios27Regular(brightness: brightness),
-          defaultAppearance: LiquidGlassAppearance.ios27Regular(
-            brightness: brightness,
-          ),
+          settings: LiquidGlassSettings.ios27Clear(frost: 3.5),
+          defaultAppearance: const LiquidGlassAppearance.ios27Clear(),
           child: LiquidGlassBlendGroup(
             blend: 12,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onHorizontalDragStart: (d) {
                 setState(() => _dragging = true);
+                _loupe.forward();
                 _updateDrag(d.localPosition.dx, width);
               },
               onHorizontalDragUpdate: (d) =>
@@ -259,25 +286,21 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
                       _destinations.length - 1,
                     );
                 setState(() => _dragging = false);
-                _animateTo(target);
-                widget.onSelect(target);
+                _selectTab(target);
               },
               onHorizontalDragCancel: () {
                 setState(() => _dragging = false);
                 _animateTo(widget.currentIndex);
               },
-              onTapUp: (d) {
-                final target = _indexAt(d.localPosition.dx, width);
-                _animateTo(target);
-                widget.onSelect(target);
-              },
+              onTapUp: (d) => _selectTab(_indexAt(d.localPosition.dx, width)),
               child: LiquidStretch(
                 interactionScale: 1.03,
                 child: AnimatedBuilder(
-                  animation: _pos,
+                  animation: Listenable.merge([_pos, _loupe]),
                   builder: (context, child) {
                     final pillLeft = _padding.left + _pos.value * slot;
-                    final showLoupe = _dragging || _pos.isAnimating;
+                    final loupeT = Curves.easeOutCubic.transform(_loupe.value);
+                    final platterOpacity = (1.0 - loupeT).clamp(0.0, 1.0);
 
                     return Stack(
                       clipBehavior: Clip.none,
@@ -296,21 +319,24 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
                                   padding: _padding,
                                   child: Stack(
                                     children: [
-                                      if (!showLoupe)
+                                      if (platterOpacity > 0.01)
                                         Positioned(
                                           left: _pos.value * slot,
                                           top: 0,
                                           width: pillWidth,
                                           height: pillHeight,
-                                          child: DecoratedBox(
-                                            decoration: ShapeDecoration(
-                                              shape: RoundedSuperellipseBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                  pillHeight / 2,
+                                          child: Opacity(
+                                            opacity: platterOpacity,
+                                            child: DecoratedBox(
+                                              decoration: ShapeDecoration(
+                                                shape: RoundedSuperellipseBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                    pillHeight / 2,
+                                                  ),
                                                 ),
+                                                color: platterColor,
                                               ),
-                                              color: platterColor,
                                             ),
                                           ),
                                         ),
@@ -323,7 +349,7 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
                                               child: _NavItem(
                                                 destination: _destinations[i],
                                                 selected: i == widget.currentIndex,
-                                                onTap: () => widget.onSelect(i),
+                                                onTap: () => _selectTab(i),
                                               ),
                                             ),
                                         ],
@@ -335,19 +361,22 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
                             ),
                           ),
                         ),
-                        if (showLoupe)
+                        if (loupeT > 0.01)
                           Positioned(
-                            left: pillLeft - 2,
-                            top: _padding.top - 3,
-                            width: pillWidth + 4,
-                            height: pillHeight + 6,
+                            left: pillLeft - 2 * loupeT,
+                            top: _padding.top - 3 * loupeT,
+                            width: pillWidth + 4 * loupeT,
+                            height: pillHeight + 6 * loupeT,
                             child: IgnorePointer(
                               child: LiquidGlass.withOwnLayer(
                                 settings: _loupeSettings,
+                                appearance: LiquidGlassAppearance.ios27Clear(
+                                  visibility: loupeT,
+                                ),
                                 useBackdropGroup:
                                     BackdropGroup.of(context) != null,
                                 shape: LiquidRoundedSuperellipse(
-                                  borderRadius: (pillHeight + 6) / 2,
+                                  borderRadius: (pillHeight + 6 * loupeT) / 2,
                                 ),
                                 child: const SizedBox.expand(),
                               ),

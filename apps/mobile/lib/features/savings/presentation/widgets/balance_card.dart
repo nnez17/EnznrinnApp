@@ -28,8 +28,8 @@ class BalanceCard extends StatelessWidget {
 
     // Foreground that survives both treatments.
     final onSurface = dark ? colors.textPrimary : const Color(0xFFFFFFFF);
-    final muted = onSurface.withValues(alpha: dark ? 0.55 : 0.76);
-    final hairline = onSurface.withValues(alpha: dark ? 0.10 : 0.18);
+    final muted = onSurface.withValues(alpha: dark ? 0.65 : 0.86);
+    final hairline = onSurface.withValues(alpha: dark ? 0.12 : 0.22);
 
     final decoration = dark
         ? BoxDecoration(
@@ -74,17 +74,20 @@ class BalanceCard extends StatelessWidget {
             ],
           );
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.base,
-        AppSpacing.lg,
-        AppSpacing.base,
-      ),
+    return DecoratedBox(
       decoration: decoration,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
+      child: ClipRSuperellipse(
+        borderRadius: AppRadius.floatingAll,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.base,
+            AppSpacing.lg,
+            AppSpacing.base,
+          ),
+          child: Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
           // Decorative diffusion circles (cheap: painted, no blur filter).
           Positioned(
             right: -28,
@@ -198,6 +201,8 @@ class BalanceCard extends StatelessWidget {
           ),
         ],
       ),
+        ),
+      ),
     );
   }
 }
@@ -223,51 +228,49 @@ class _BalanceStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Token colours are chosen against a plain background, not against a
-    // saturated slab. Dark mode lifts them toward the foreground; light mode
-    // deepens them toward black, and the amount depends on how light the token
-    // already is — Kharin's success (#CFE1B9) needs far more than its error
-    // (#D47A7A) to survive on pink.
-    final valueColor = dark
-        ? Color.lerp(accent, onSurface, 0.18) ?? accent
-        : Color.lerp(accent, const Color(0xFF000000), _deepenAmount(accent)) ??
-              accent;
+    final iconColor = dark
+        ? (Color.lerp(accent, onSurface, 0.22) ?? accent)
+        : onSurface;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 17, color: valueColor),
-        const SizedBox(height: 2),
+        Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            color: onSurface.withValues(alpha: dark ? 0.14 : 0.22),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 13, color: iconColor),
+        ),
+        const SizedBox(height: 4),
         Text(
           label,
-          style: AppTypography.caption.copyWith(color: muted, fontSize: 10.5),
+          style: AppTypography.caption.copyWith(
+            color: muted,
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+          ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: 1),
+        const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
             formatCurrency(amount),
             style: AppTypography.callout.copyWith(
-              color: valueColor,
+              color: onSurface,
               fontWeight: FontWeight.w700,
-              fontSize: 14,
+              fontSize: 15,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),
       ],
     );
   }
-}
-
-/// How far to push [token] toward black so it stays legible on a saturated
-/// slab. Perceptual luminance 0.45 is the point where a colour stops reading as
-/// a "light tint"; everything lighter gets pushed down to roughly that.
-double _deepenAmount(Color token) {
-  final luminance = token.computeLuminance();
-  if (luminance <= 0.35) return 0.22;
-  return (0.22 + (luminance - 0.35) * 1.15).clamp(0.22, 0.62);
 }
 
 class _Orb extends StatelessWidget {

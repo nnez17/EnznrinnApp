@@ -62,7 +62,6 @@ class LiquidGlassSurface extends StatelessWidget {
     final theme = context.theme;
     final colors = theme.colors;
     final dark = colors.isDark;
-    final brightness = colors.brightness;
     final effectiveRadius = borderRadius?.topLeft.x ?? radius;
     final allowBlur = blurEnabled ?? theme.appearance.blurEnabled;
     final r = borderRadius ?? BorderRadius.all(Radius.circular(effectiveRadius));
@@ -97,12 +96,11 @@ class LiquidGlassSurface extends StatelessWidget {
       );
     }
 
-    final settings = LiquidGlassSettings.ios27Regular(brightness: brightness);
+    final settings = LiquidGlassSettings.ios27Clear(frost: 3.5);
     final appearance = tint == null
-        ? LiquidGlassAppearance.ios27Regular(brightness: brightness)
-        : LiquidGlassAppearance.ios27Regular(
-            brightness: brightness,
-            tint: tint!.withValues(alpha: dark ? 0.28 : 0.18),
+        ? const LiquidGlassAppearance.ios27Clear()
+        : LiquidGlassAppearance.ios27Clear(
+            tint: tint!.withValues(alpha: dark ? 0.22 : 0.12),
           );
 
     final shape = LiquidRoundedSuperellipse(borderRadius: effectiveRadius);

@@ -77,12 +77,8 @@ class _SheetHost extends StatelessWidget {
     Widget panel;
     if (isLiquid && blurEnabled) {
       panel = LiquidGlass.auto(
-        settings: LiquidGlassSettings.ios27Regular(
-          brightness: colors.brightness,
-        ),
-        appearance: LiquidGlassAppearance.ios27Regular(
-          brightness: colors.brightness,
-        ),
+        settings: LiquidGlassSettings.ios27Clear(frost: 4.0),
+        appearance: const LiquidGlassAppearance.ios27Clear(),
         useBackdropGroup: BackdropGroup.of(context) != null,
         shape: const LiquidRoundedSuperellipse(borderRadius: AppRadius.xl),
         child: sheetBody,

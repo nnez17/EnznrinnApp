@@ -1,7 +1,7 @@
 name: enznrinn
 description: Enznrinn — savings, wishlist, diary and cycle tracker.
 publish_to: "none"
-version: 2.0.2+3
+version: 2.0.3+4
 
 environment:
   sdk: ^3.14.2
