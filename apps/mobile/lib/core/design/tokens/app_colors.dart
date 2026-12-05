@@ -80,6 +80,20 @@ class AppColors {
   Color soft(Color color, {double alpha = 0.13}) =>
       color.withValues(alpha: isDark ? alpha + 0.07 : alpha);
 
+  /// Ensures a semantic token (like Kharin's pastel `#CFE1B9` success or
+  /// `#FFD699` warning) remains legible when used for text or icons on
+  /// [surfaceElevated].
+  Color readable(Color token) {
+    if (isDark) return token;
+    final lum = token.computeLuminance();
+    if (lum <= 0.42) return token;
+    final t = ((lum - 0.35) * 1.15).clamp(0.25, 0.62);
+    return Color.lerp(token, const Color(0xFF000000), t) ?? token;
+  }
+
+  /// High-contrast foreground color on top of a filled primary button or badge.
+  Color get onPrimary => const Color(0xFFFFFFFF);
+
   static const AppColors light = AppColors(
     name: 'light',
     brightness: Brightness.light,

@@ -175,14 +175,29 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
               ),
             )
           else
-            for (final entry in entries.take(6)) ...[
-              _DiaryPreview(
-                entry: entry,
-                onTap: () => _openEditor(entry.date, entry: entry),
-                onDelete: () => _confirmDelete(entry),
+            AppFadeIn(
+              child: AppGroupedSurface(
+                radius: AppRadius.large,
+                blur: false,
+                children: [
+                  for (final (i, entry) in entries.take(6).indexed) ...[
+                    if (i > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(left: AppSpacing.base),
+                        child: Container(
+                          height: 0.5,
+                          color: colors.separator,
+                        ),
+                      ),
+                    _DiaryPreview(
+                      entry: entry,
+                      onTap: () => _openEditor(entry.date, entry: entry),
+                      onDelete: () => _confirmDelete(entry),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
+            ),
         ],
       ),
     );
@@ -346,10 +361,7 @@ class _DiaryPreview extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: AppSurface(
-        glass: context.usesGlass,
-        blur: false,
-        radius: AppRadius.medium,
+      child: Padding(
         padding: const EdgeInsets.all(AppSpacing.base),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

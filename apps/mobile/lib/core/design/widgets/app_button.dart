@@ -159,18 +159,7 @@ class _AppButtonState extends State<AppButton>
         decoration: BoxDecoration(
           color: bg,
           borderRadius: AppRadius.mediumAll,
-          border: border == null ? null : Border.all(color: border, width: 1.4),
-          boxShadow:
-              (widget.variant == AppButtonVariant.primary ||
-                  widget.variant == AppButtonVariant.danger)
-              ? [
-                  BoxShadow(
-                    color: bg.withValues(alpha: 0.3),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
+          border: border == null ? null : Border.all(color: border, width: 1.2),
         ),
         child: content,
       ),

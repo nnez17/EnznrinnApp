@@ -89,3 +89,9 @@ abstract final class AppTypography {
     letterSpacing: 0.3,
   );
 }
+
+extension AppTypographyX on TextStyle {
+  /// Monospaced digits for currency, percentages, and countdowns.
+  TextStyle get tabular =>
+      copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+}

@@ -29,7 +29,7 @@ class AmbientBackdrop extends StatelessWidget {
     final colors = theme.colors;
     final dark = colors.isDark;
 
-    if (intensity <= 0) {
+    if (intensity <= 0 || !theme.usesGlassSurfaces) {
       return ColoredBox(color: colors.background, child: child);
     }
 
@@ -282,15 +282,8 @@ class HeaderIconButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: accent,
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: accent.withValues(alpha: 0.35),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
                 ),
-                child: Icon(icon, size: iconSize, color: colors.surfaceElevated),
+                child: Icon(icon, size: iconSize, color: colors.onPrimary),
               )
             : Icon(icon, size: iconSize, color: accent),
       ),
@@ -398,20 +391,13 @@ class AppEmptyState extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 68,
-            height: 68,
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(
-              color: colors.primaryLight,
+              color: colors.soft(colors.primary, alpha: 0.12),
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: colors.soft(colors.primary, alpha: 0.18),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
             ),
-            child: Icon(icon, size: 30, color: colors.primary),
+            child: Icon(icon, size: 28, color: colors.primary),
           ),
           const SizedBox(height: AppSpacing.base),
           Text(title, style: theme.headline, textAlign: TextAlign.center),

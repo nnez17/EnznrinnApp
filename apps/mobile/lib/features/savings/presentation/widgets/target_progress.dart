@@ -55,23 +55,19 @@ class TargetProgressRing extends StatelessWidget {
                   fraction: value,
                   stroke: stroke,
                   radius: radius,
-                  trackColor: colors.border,
+                  trackColor: colors.border.withValues(alpha: 0.45),
                   progressColor: ringColor,
                 ),
               ),
-              Container(
+              SizedBox(
                 width: size - stroke * 2.6,
                 height: size - stroke * 2.6,
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  shape: BoxShape.circle,
-                ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       '${(progress.fraction * 100).round()}%',
-                      style: AppTypography.largeTitle.copyWith(
+                      style: AppTypography.largeTitle.tabular.copyWith(
                         color: colors.textPrimary,
                         fontSize: size * 0.16,
                       ),
@@ -86,7 +82,7 @@ class TargetProgressRing extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       formatCurrency(currentBalance),
-                      style: AppTypography.caption.copyWith(
+                      style: AppTypography.caption.tabular.copyWith(
                         color: colors.textTertiary,
                         fontSize: size * 0.05,
                       ),
@@ -194,15 +190,17 @@ class TargetMetricRow extends StatelessWidget {
       child: Row(
         children: [
           cell('Target', formatCurrency(target.targetAmount)),
-          Container(width: 1, height: 32, color: colors.border),
+          Container(width: 0.5, height: 32, color: colors.separator),
           cell('Terkumpul', formatCurrency(currentBalance)),
-          Container(width: 1, height: 32, color: colors.border),
+          Container(width: 0.5, height: 32, color: colors.separator),
           cell(
             'Sisa',
             formatCurrency(
               math.max(target.targetAmount - currentBalance, 0),
             ),
-            color: progress.isCompleted ? colors.success : colors.primary,
+            color: progress.isCompleted
+                ? colors.readable(colors.success)
+                : colors.primary,
           ),
         ],
       ),
@@ -266,18 +264,18 @@ class TargetDeadlineRow extends StatelessWidget {
       child: Row(
         children: [
           cell('Batas Waktu', formatDate(target.deadline)),
-          Container(width: 1, height: 32, color: colors.border),
+          Container(width: 0.5, height: 32, color: colors.separator),
           cell(
             daysLabel,
             daysValue,
             color: progress.isCompleted
-                ? colors.success
+                ? colors.readable(colors.success)
                 : progress.isOverdue
-                    ? colors.error
+                    ? colors.readable(colors.error)
                     : null,
           ),
           if (!progress.isCompleted && progress.daysLeft > 0) ...[
-            Container(width: 1, height: 32, color: colors.border),
+            Container(width: 0.5, height: 32, color: colors.separator),
             cell('Per Hari', formatCurrency(progress.dailyNeeded),
                 color: colors.primary),
           ],

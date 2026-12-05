@@ -144,16 +144,33 @@ class _WishlistScreenState extends ConsumerState<WishlistScreen> {
               ),
             )
           else
-            for (var i = 0; i < filtered.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppSpacing.sm),
-              _WishlistCard(
-                item: filtered[i],
-                onToggle: () => ref
-                    .read(savingsProvider.notifier)
-                    .toggleWishlistItem(filtered[i].id),
-                onDelete: () => _confirmDelete(filtered[i]),
+            AppFadeIn(
+              child: AppGroupedSurface(
+                radius: AppRadius.large,
+                blur: false,
+                children: [
+                  for (var i = 0; i < filtered.length; i++) ...[
+                    if (i > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          left: AppSpacing.base + 34,
+                        ),
+                        child: Container(
+                          height: 0.5,
+                          color: theme.colors.separator,
+                        ),
+                      ),
+                    _WishlistRow(
+                      item: filtered[i],
+                      onToggle: () => ref
+                          .read(savingsProvider.notifier)
+                          .toggleWishlistItem(filtered[i].id),
+                      onDelete: () => _confirmDelete(filtered[i]),
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
           const SizedBox(height: AppSpacing.sm),
           if (items.isNotEmpty)
             Padding(
@@ -170,8 +187,8 @@ class _WishlistScreenState extends ConsumerState<WishlistScreen> {
   }
 }
 
-class _WishlistCard extends StatelessWidget {
-  const _WishlistCard({
+class _WishlistRow extends StatelessWidget {
+  const _WishlistRow({
     required this.item,
     required this.onToggle,
     required this.onDelete,
@@ -194,19 +211,9 @@ class _WishlistCard extends StatelessWidget {
         ),
       Priority.high => (color: colors.error, icon: CupertinoIcons.arrow_up),
     };
-    // Pull the label colour toward the text colour so light tokens (Kharin
-    // success) and saturated tokens on dark cards both stay legible.
-    final prioFg =
-        Color.lerp(
-          prio.color,
-          colors.textPrimary,
-          colors.isDark ? 0.35 : 0.15,
-        ) ??
-        prio.color;
+    final prioFg = colors.readable(prio.color);
 
-    return AppSurface(
-      glass: context.usesGlass,
-      blur: false,
+    return Padding(
       padding: const EdgeInsets.all(AppSpacing.base),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,7 +267,7 @@ class _WishlistCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     formatCurrency(item.price!),
-                    style: AppTypography.callout.copyWith(
+                    style: AppTypography.callout.tabular.copyWith(
                       color: item.isAchieved
                           ? colors.textTertiary
                           : colors.textPrimary,

@@ -170,8 +170,10 @@ class _SavingsDashboardScreenState
                       for (var i = 0; i < recent.length; i++) ...[
                         if (i > 0)
                           Padding(
-                            padding: const EdgeInsets.only(
-                              left: AppSpacing.base,
+                            padding: EdgeInsets.only(
+                              left: recent[i].user != null
+                                  ? AppSpacing.base + 42
+                                  : AppSpacing.base,
                             ),
                             child: Container(
                               height: 0.5,
@@ -237,7 +239,7 @@ class _ShortcutRow extends StatelessWidget {
                 ? null
                 : '${(progress.fraction * 100).round()}%',
             trailingColor: (progress?.isCompleted ?? false)
-                ? colors.success
+                ? colors.readable(colors.success)
                 : colors.primary,
           ),
         ),

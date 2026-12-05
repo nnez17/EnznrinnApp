@@ -158,7 +158,11 @@ class _SavingsHistoryScreenState extends ConsumerState<SavingsHistoryScreen> {
                   for (final (i, tx) in history.value!.items.indexed) ...[
                     if (i > 0)
                       Padding(
-                        padding: const EdgeInsets.only(left: AppSpacing.base),
+                        padding: EdgeInsets.only(
+                          left: tx.user != null
+                              ? AppSpacing.base + 42
+                              : AppSpacing.base,
+                        ),
                         child: Container(
                           height: 0.5,
                           color: colors.separator,
@@ -202,7 +206,7 @@ class _SummaryStrip extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   value,
-                  style: AppTypography.callout.copyWith(
+                  style: AppTypography.callout.tabular.copyWith(
                     color: color,
                     fontWeight: FontWeight.w700,
                   ),
@@ -218,10 +222,10 @@ class _SummaryStrip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
       child: Row(
         children: [
-          cell('Pemasukan', formatCurrency(income), colors.success),
-          Container(width: 1, height: 28, color: colors.separator),
-          cell('Pengeluaran', formatCurrency(expense), colors.error),
-          Container(width: 1, height: 28, color: colors.separator),
+          cell('Pemasukan', formatCurrency(income), colors.readable(colors.success)),
+          Container(width: 0.5, height: 28, color: colors.separator),
+          cell('Pengeluaran', formatCurrency(expense), colors.readable(colors.error)),
+          Container(width: 0.5, height: 28, color: colors.separator),
           cell('Saldo', formatCurrency(balance), colors.textPrimary),
         ],
       ),

@@ -164,24 +164,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           // ── Appearance ──
           const AppSectionLabel('Tampilan'),
-          for (final appearance in AppAppearance.values) ...[
-            _AppearanceOption(
-              appearance: appearance,
-              selected: settings.appearance == appearance,
-              onTap: () => controller.setAppearance(appearance),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          const SizedBox(height: AppSpacing.xs),
-          _SettingsRow(
-            icon: CupertinoIcons.sparkles,
-            title: 'Efek blur',
-            subtitle: 'Matikan untuk perangkat lambat',
-            trailing: _ThemedSwitch(
-              key: const ValueKey('blur-switch'),
-              value: settings.blurEnabled,
-              onChanged: controller.setBlurEnabled,
-            ),
+          AppGroupedSurface(
+            radius: AppRadius.large,
+            children: [
+              for (final appearance in AppAppearance.values)
+                _AppearanceOption(
+                  appearance: appearance,
+                  selected: settings.appearance == appearance,
+                  onTap: () => controller.setAppearance(appearance),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppGroupedSurface(
+            radius: AppRadius.large,
+            children: [
+              _SettingsRow(
+                icon: CupertinoIcons.sparkles,
+                title: 'Efek blur',
+                subtitle: 'Matikan untuk perangkat lambat',
+                trailing: _ThemedSwitch(
+                  key: const ValueKey('blur-switch'),
+                  value: settings.blurEnabled,
+                  onChanged: controller.setBlurEnabled,
+                ),
+              ),
+            ],
           ),
 
           // ── Theme ──
@@ -336,15 +344,11 @@ class _AppearanceOption extends StatelessWidget {
             ? Duration.zero
             : const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: selected ? accent.withValues(alpha: 0.08) : null,
-          borderRadius: AppRadius.largeAll,
-          border: Border.all(
-            color: selected ? accent : colors.border,
-            width: selected ? 1.6 : 1,
-          ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.base,
+          vertical: AppSpacing.md,
         ),
+        color: selected ? accent.withValues(alpha: 0.06) : null,
         child: Row(
           children: [
             AppearancePreview(
@@ -506,17 +510,10 @@ class AppearancePreview extends StatelessWidget {
       borderRadius: AppRadius.smallAll,
       border: Border.all(
         color: colors.isDark
-            ? colors.glassBorder.withValues(alpha: 0.08)
-            : colors.border,
+            ? colors.border.withValues(alpha: 0.5)
+            : colors.separator.withValues(alpha: 0.75),
         width: 0.6,
       ),
-      boxShadow: [
-        BoxShadow(
-          color: colors.shadow,
-          blurRadius: 8,
-          offset: const Offset(0, 3),
-        ),
-      ],
     ),
     padding: const EdgeInsets.all(5),
     child: _previewLines(colors),
@@ -693,9 +690,7 @@ class _SettingsRow extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: AppSurface(
-        glass: context.usesGlass,
-        radius: AppRadius.medium,
+      child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.base,
           vertical: AppSpacing.md,
