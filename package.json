@@ -17,6 +17,7 @@
     "dev:mobile": "turbo run dev --filter=@enznrinn/mobile"
   },
   "devDependencies": {
+    "@types/bun": "^1.4.5",
     "turbo": "^2.11.13"
   }
 }
