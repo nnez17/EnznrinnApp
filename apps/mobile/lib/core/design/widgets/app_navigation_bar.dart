@@ -155,21 +155,12 @@ class _LiquidGlassNavBar extends StatefulWidget {
 }
 
 class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   static const _barHeight = 60.0;
   static const _padding = EdgeInsets.symmetric(horizontal: 6, vertical: 4);
   static const _shadows = [
     BoxShadow(color: Color(0x1F000000), blurRadius: 24, offset: Offset(0, 8)),
   ];
-  static const _loupeSettings = LiquidGlassSettings(
-    refractionHeight: 15,
-    refractionAmount: 10,
-    refractionFitsShape: false,
-    dispersion: -0.3,
-    frost: 0,
-    contourStrength: 0.3,
-    backdropShrink: 0.14,
-  );
 
   late final AnimationController _pos = AnimationController(
     vsync: this,
@@ -177,18 +168,7 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
     upperBound: (_destinations.length - 1).toDouble(),
     value: widget.currentIndex.toDouble(),
   );
-  late final AnimationController _loupe = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 180),
-    reverseDuration: const Duration(milliseconds: 240),
-  );
   bool _dragging = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _pos.addStatusListener(_onPosStatus);
-  }
 
   @override
   void didUpdateWidget(_LiquidGlassNavBar oldWidget) {
@@ -200,32 +180,20 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
 
   @override
   void dispose() {
-    _pos
-      ..removeStatusListener(_onPosStatus)
-      ..dispose();
-    _loupe.dispose();
+    _pos.dispose();
     super.dispose();
   }
 
-  void _onPosStatus(AnimationStatus status) {
-    if (!status.isAnimating && !_dragging) {
-      _loupe.reverse();
-    }
-  }
-
   void _animateTo(int index) {
-    final target = index.toDouble().clamp(0.0, (_destinations.length - 1).toDouble());
+    final target =
+        index.toDouble().clamp(0.0, (_destinations.length - 1).toDouble());
     if (MediaQuery.disableAnimationsOf(context)) {
       _pos.value = target;
-      _loupe.value = 0;
       return;
-    }
-    if ((_pos.value - target).abs() > 0.01) {
-      _loupe.forward();
     }
     _pos.animateTo(
       target,
-      duration: const Duration(milliseconds: 340),
+      duration: const Duration(milliseconds: 320),
       curve: Curves.easeOutCubic,
     );
   }
@@ -256,7 +224,9 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
     final colors = context.colors;
     final dark = colors.isDark;
     final platterColor =
-        dark ? const Color(0x26FFFFFF) : const Color(0x14000000);
+        dark ? const Color(0x28FFFFFF) : const Color(0x18000000);
+    final platterBorder =
+        dark ? const Color(0x33FFFFFF) : const Color(0x22FFFFFF);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -267,7 +237,7 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
 
         return LiquidGlassLayer(
           useBackdropGroup: BackdropGroup.of(context) != null,
-          settings: LiquidGlassSettings.ios27Clear(frost: 3.5),
+          settings: LiquidGlassSettings.ios27Clear(frost: 4.0),
           defaultAppearance: const LiquidGlassAppearance.ios27Clear(),
           child: LiquidGlassBlendGroup(
             blend: 12,
@@ -275,7 +245,6 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
               behavior: HitTestBehavior.opaque,
               onHorizontalDragStart: (d) {
                 setState(() => _dragging = true);
-                _loupe.forward();
                 _updateDrag(d.localPosition.dx, width);
               },
               onHorizontalDragUpdate: (d) =>
@@ -295,96 +264,65 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar>
               onTapUp: (d) => _selectTab(_indexAt(d.localPosition.dx, width)),
               child: LiquidStretch(
                 interactionScale: 1.03,
-                child: AnimatedBuilder(
-                  animation: Listenable.merge([_pos, _loupe]),
-                  builder: (context, child) {
-                    final pillLeft = _padding.left + _pos.value * slot;
-                    final loupeT = Curves.easeOutCubic.transform(_loupe.value);
-                    final platterOpacity = (1.0 - loupeT).clamp(0.0, 1.0);
-
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        LiquidGlass.grouped(
-                          shape: const LiquidRoundedSuperellipse(
-                            borderRadius: _barHeight / 2,
-                          ),
-                          shadows: _shadows,
-                          child: SizedBox(
-                            height: _barHeight,
-                            child: GlassGlowLayer(
-                              child: GlassGlow(
-                                glowColor: const Color(0x29FFFFFF),
-                                child: Padding(
-                                  padding: _padding,
-                                  child: Stack(
-                                    children: [
-                                      if (platterOpacity > 0.01)
-                                        Positioned(
-                                          left: _pos.value * slot,
-                                          top: 0,
-                                          width: pillWidth,
-                                          height: pillHeight,
-                                          child: Opacity(
-                                            opacity: platterOpacity,
-                                            child: DecoratedBox(
-                                              decoration: ShapeDecoration(
-                                                shape: RoundedSuperellipseBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                    pillHeight / 2,
-                                                  ),
-                                                ),
-                                                color: platterColor,
-                                              ),
-                                            ),
+                child: LiquidGlass.grouped(
+                  shape: const LiquidRoundedSuperellipse(
+                    borderRadius: _barHeight / 2,
+                  ),
+                  shadows: _shadows,
+                  child: SizedBox(
+                    height: _barHeight,
+                    child: GlassGlowLayer(
+                      child: GlassGlow(
+                        glowColor: const Color(0x29FFFFFF),
+                        child: Padding(
+                          padding: _padding,
+                          child: AnimatedBuilder(
+                            animation: _pos,
+                            builder: (context, row) {
+                              return Stack(
+                                children: [
+                                  // Moving glass platter strictly BEHIND the icons.
+                                  Positioned(
+                                    left: _pos.value * slot,
+                                    top: 0,
+                                    width: pillWidth,
+                                    height: pillHeight,
+                                    child: DecoratedBox(
+                                      decoration: ShapeDecoration(
+                                        shape: RoundedSuperellipseBorder(
+                                          side: BorderSide(
+                                            color: platterBorder,
+                                            width: 0.7,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            pillHeight / 2,
                                           ),
                                         ),
-                                      Row(
-                                        children: [
-                                          for (var i = 0;
-                                              i < _destinations.length;
-                                              i++)
-                                            Expanded(
-                                              child: _NavItem(
-                                                destination: _destinations[i],
-                                                selected: i == widget.currentIndex,
-                                                onTap: () => _selectTab(i),
-                                              ),
-                                            ),
-                                        ],
+                                        color: platterColor,
                                       ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ),
+                                  row!,
+                                ],
+                              );
+                            },
+                            child: Row(
+                              children: [
+                                for (var i = 0; i < _destinations.length; i++)
+                                  Expanded(
+                                    child: _NavItem(
+                                      destination: _destinations[i],
+                                      selected: i == widget.currentIndex,
+                                      onTap: () => _selectTab(i),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),
-                        if (loupeT > 0.01)
-                          Positioned(
-                            left: pillLeft - 2 * loupeT,
-                            top: _padding.top - 3 * loupeT,
-                            width: pillWidth + 4 * loupeT,
-                            height: pillHeight + 6 * loupeT,
-                            child: IgnorePointer(
-                              child: LiquidGlass.withOwnLayer(
-                                settings: _loupeSettings,
-                                appearance: LiquidGlassAppearance.ios27Clear(
-                                  visibility: loupeT,
-                                ),
-                                useBackdropGroup:
-                                    BackdropGroup.of(context) != null,
-                                shape: LiquidRoundedSuperellipse(
-                                  borderRadius: (pillHeight + 6 * loupeT) / 2,
-                                ),
-                                child: const SizedBox.expand(),
-                              ),
-                            ),
-                          ),
-                      ],
-                    );
-                  },
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

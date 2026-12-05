@@ -228,22 +228,17 @@ class _BalanceStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isKharin = context.theme.mode == AppThemeMode.kharin;
     final iconColor = dark
         ? (Color.lerp(accent, onSurface, 0.22) ?? accent)
-        : onSurface;
+        : isKharin
+            ? (Color.lerp(accent, const Color(0xFF000000), 0.38) ?? accent)
+            : (Color.lerp(accent, const Color(0xFFFFFFFF), 0.48) ?? accent);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 22,
-          height: 22,
-          decoration: BoxDecoration(
-            color: onSurface.withValues(alpha: dark ? 0.14 : 0.22),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: 13, color: iconColor),
-        ),
-        const SizedBox(height: 4),
+        Icon(icon, size: 17, color: iconColor),
+        const SizedBox(height: 3),
         Text(
           label,
           style: AppTypography.caption.copyWith(
