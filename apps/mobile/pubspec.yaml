@@ -20,13 +20,16 @@ dependencies:
   package_info_plus: ^10.2.2
 
   intl: any
+  liquid_glass_renderer: ^1.0.0-dev.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
 
 flutter:
-  uses-material-design: false
+  # Required by liquid_glass_renderer (it declares material icons). The app
+  # itself draws no Material widgets — the design system is custom Cupertino.
+  uses-material-design: true
 
   fonts:
     - family: SFProRounded

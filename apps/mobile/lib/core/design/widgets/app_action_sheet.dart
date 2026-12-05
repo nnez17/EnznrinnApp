@@ -26,6 +26,7 @@ Future<void> showAppActionSheet(
   BuildContext context, {
   String? title,
   String? message,
+  Widget? content,
   required List<AppSheetAction> actions,
 }) {
   return showGeneralDialog<void>(
@@ -37,6 +38,7 @@ Future<void> showAppActionSheet(
     pageBuilder: (_, _, _) => AppActionSheet(
       title: title,
       message: message,
+      content: content,
       actions: actions,
     ),
     transitionBuilder: (context, animation, _, child) {
@@ -64,11 +66,13 @@ class AppActionSheet extends StatelessWidget {
     super.key,
     this.title,
     this.message,
+    this.content,
     required this.actions,
   });
 
   final String? title;
   final String? message;
+  final Widget? content;
   final List<AppSheetAction> actions;
 
   @override
@@ -114,7 +118,7 @@ class AppActionSheet extends StatelessWidget {
                 borderRadius: AppRadius.pillAll,
               ),
             ),
-            if (title != null || message != null)
+            if (title != null || message != null || content != null)
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.base,
@@ -139,6 +143,10 @@ class AppActionSheet extends StatelessWidget {
                         ),
                         textAlign: TextAlign.center,
                       ),
+                    ],
+                    if (content != null) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      content!,
                     ],
                   ],
                 ),

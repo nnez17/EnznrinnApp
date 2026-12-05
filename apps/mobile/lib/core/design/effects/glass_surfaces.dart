@@ -1,14 +1,24 @@
-import 'package:flutter/widgets.dart';
+import 'dart:ui' as ui;
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
 import 'package:enznrinn/core/design/styles/app_theme.dart';
-import 'package:enznrinn/core/design/tokens/glass_tokens.dart';
 import 'package:enznrinn/core/design/tokens/app_spacing.dart';
-import 'package:enznrinn/core/design/effects/blur_effect.dart';
+import 'package:enznrinn/core/design/tokens/glass_tokens.dart';
 
-/// Liquid Glass — translucent layered material with edge reflections.
+/// Liquid Glass — real iOS-27-style glass, via `liquid_glass_renderer`.
 ///
-/// Distinct from [RegularGlassSurface]: this one composites a refraction
-/// gradient, a bright top-edge highlight and a soft bottom reflection.
+/// That package owns the optics: refraction through a rounded bevel, frost,
+/// tint, a directional glint, a dark contour border and an inner shadow, fitted
+/// against captures of Apple's material. It renders full glass where Impeller +
+/// Flutter GPU are available and switches to its own `FakeGlass` (frost + tint,
+/// no refraction) everywhere else — including web, which is what the widget
+/// previewer runs.
+///
+/// This widget is the app-side adapter: it maps [AppThemeMode] onto the iOS 27
+/// presets, keeps the DESIGN.md glass tokens as the source of truth for
+/// thickness, and preserves the existing API so no feature screen changes.
 class LiquidGlassSurface extends StatelessWidget {
   const LiquidGlassSurface({
     super.key,
@@ -19,6 +29,7 @@ class LiquidGlassSurface extends StatelessWidget {
     this.borderRadius,
     this.blurEnabled,
     this.highlight = true,
+    this.shadow = true,
   });
 
   final Widget child;
@@ -30,114 +41,73 @@ class LiquidGlassSurface extends StatelessWidget {
   final BorderRadius? borderRadius;
   final bool? blurEnabled;
 
-  /// Disable the refraction layer for small chips where it would be noise.
+  /// Kept for call-site compatibility; the renderer decides its own highlights.
   final bool highlight;
+
+  /// Disable the drop shadow for surfaces that sit inside another material.
+  final bool shadow;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
     final colors = theme.colors;
     final glass = theme.glass;
-    final r = borderRadius ?? BorderRadius.all(Radius.circular(radius));
-    final allowBlur = blurEnabled ?? theme.appearance.blurEnabled;
-    final baseTint = tint ?? colors.glassTint;
-    final tintColor = baseTint.withValues(alpha: glass.tintOpacity(colors));
-    final borderColor =
-        colors.glassBorder.withValues(alpha: glass.borderOpacity(colors));
+    final brightness = colors.brightness;
+    final dark = colors.isDark;
+    final effectiveRadius = borderRadius?.topLeft.x ?? radius;
 
-    Widget surface = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: r,
-        color: tintColor,
-        border: Border.all(color: borderColor, width: 0.8),
-        boxShadow: [
-          BoxShadow(
-            color: colors.shadow.withValues(alpha: glass.shadowOpacity(colors)),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
-          ),
-        ],
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            colors.glassHighlight
-                .withValues(alpha: glass.highlightOpacity * 0.7),
-            tintColor,
-            tintColor,
-          ],
-          stops: const [0, 0.55, 1],
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: r,
-        child: Stack(
-          fit: StackFit.passthrough,
-          children: [
-            if (highlight && glass.highlightOpacity > 0) ...[
-              // Top-edge reflection.
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        colors.glassHighlight
-                            .withValues(alpha: glass.highlightOpacity * 0.2),
-                        colors.glassHighlight
-                            .withValues(alpha: glass.highlightOpacity),
-                        colors.glassHighlight
-                            .withValues(alpha: glass.highlightOpacity * 0.2),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              // Diagonal light diffusion.
-              Positioned(
-                top: -40,
-                right: -40,
-                width: 140,
-                height: 140,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          colors.glassHighlight
-                              .withValues(alpha: glass.highlightOpacity * 0.5),
-                          colors.glassHighlight.withValues(alpha: 0),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            Padding(padding: padding ?? EdgeInsets.zero, child: child),
-          ],
-        ),
-      ),
+    // `tintAmount` is the iOS 27 Liquid Glass slider (0 clear … 1 tinted). The
+    // app's own tint token maps onto it so the appearance still follows
+    // DESIGN.md rather than the package's defaults.
+    final tintAmount = glass.tintOpacity(colors).clamp(0.0, 1.0);
+
+    final settings = LiquidGlassSettings.ios27Regular(
+      brightness: brightness,
+      tintAmount: tintAmount,
     );
 
-    surface = BlurEffect(
-      sigma: glass.blurSigma,
-      enabled: allowBlur,
-      child: surface,
+    // Use the package's fitted appearance, not a raw alpha tint: the preset
+    // carries the neutral wash, the dark contour border and the glint. Handing
+    // it a near-transparent colour (the DESIGN.md tint token) erased the border
+    // and the slab vanished into the backdrop.
+    //
+    // The app tint only overrides the *hue*: an explicit [tint] (a tinted
+    // control) is passed through, otherwise the theme accent is mixed in so
+    // Kharin's glass stays pink and dark mode's stays blue rather than grey.
+    final accentTint = tint ?? colors.primary;
+    final appearance = LiquidGlassAppearance.ios27Regular(
+      brightness: brightness,
+      tint: accentTint.withValues(alpha: dark ? 0.18 : 0.10),
     );
 
-    // Clip the blurred backdrop to the rounded shape.
-    return ClipRRect(borderRadius: r, child: surface);
+    // `auto` renders on the ancestor LiquidGlassLayer when there is one (the
+    // app shell provides it, so every surface on a screen shares one backdrop
+    // capture) and creates its own layer otherwise.
+    final surface = LiquidGlass.auto(
+      settings: settings,
+      appearance: appearance,
+      shape: LiquidRoundedSuperellipse(borderRadius: effectiveRadius),
+      shadows: shadow
+          ? [
+              BoxShadow(
+                color: colors.shadow.withValues(
+                  alpha: glass.shadowOpacity(colors),
+                ),
+                offset: Offset(0, dark ? 16 : 11),
+                blurRadius: dark ? 34 : 28,
+              ),
+            ]
+          : const [],
+      child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+    );
+
+    return surface;
   }
 }
 
-/// Regular Glass — flat glassmorphism: tint, single blur, thin border.
+/// Regular Glass — flat glassmorphism: tint, one blur, thin rim.
 ///
-/// No refraction gradient, no dynamic highlights; cheaper than
+/// No refraction, no specular, no light band; cheaper than
 /// [LiquidGlassSurface] by design.
 class RegularGlassSurface extends StatelessWidget {
   const RegularGlassSurface({
@@ -166,30 +136,36 @@ class RegularGlassSurface extends StatelessWidget {
     final tintColor = colors.glassTint.withValues(
       alpha: glass.tintOpacity(colors),
     );
-    final borderColor =
-        colors.glassBorder.withValues(alpha: glass.borderOpacity(colors));
+    final rimColor = colors.glassBorder.withValues(
+      alpha: glass.borderOpacity(colors),
+    );
 
     final surface = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: r,
+      decoration: ShapeDecoration(
+        shape: RoundedSuperellipseBorder(
+          side: BorderSide(color: rimColor, width: 0.9),
+          borderRadius: r,
+        ),
         color: tintColor,
-        border: Border.all(color: borderColor, width: 0.8),
-        boxShadow: [
+        shadows: [
           BoxShadow(
             color: colors.shadow.withValues(alpha: glass.shadowOpacity(colors)),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            blurRadius: 18,
+            offset: const Offset(0, 7),
           ),
         ],
       ),
       child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
     );
 
-    return ClipRRect(
+    return ClipRSuperellipse(
       borderRadius: r,
-      child: BlurEffect(
-        sigma: glass.blurSigma,
-        enabled: allowBlur,
+      child: BackdropFilter.grouped(
+        enabled: allowBlur && glass.blurSigma > 0,
+        filter: ui.ImageFilter.blur(
+          sigmaX: glass.blurSigma,
+          sigmaY: glass.blurSigma,
+        ),
         child: surface,
       ),
     );
@@ -229,23 +205,23 @@ class AppSurface extends StatelessWidget {
     }
     return switch (theme.style) {
       AppAppearance.liquidGlass => LiquidGlassSurface(
-          radius: radius,
-          padding: padding,
-          tint: tint,
-          blurEnabled: blur ? null : false,
-          child: child,
-        ),
+        radius: radius,
+        padding: padding,
+        tint: tint,
+        blurEnabled: blur ? null : false,
+        child: child,
+      ),
       AppAppearance.regularGlass => RegularGlassSurface(
-          radius: radius,
-          padding: padding,
-          blurEnabled: blur ? null : false,
-          child: child,
-        ),
+        radius: radius,
+        padding: padding,
+        blurEnabled: blur ? null : false,
+        child: child,
+      ),
       AppAppearance.modernIOS => _SolidSurface(
-          radius: radius,
-          padding: padding,
-          child: child,
-        ),
+        radius: radius,
+        padding: padding,
+        child: child,
+      ),
     };
   }
 }
@@ -264,19 +240,31 @@ class _SolidSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final r = BorderRadius.all(Radius.circular(radius));
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.all(Radius.circular(radius)),
+      decoration: ShapeDecoration(
+        shape: RoundedSuperellipseBorder(
+          side: BorderSide(
+            color: colors.isDark
+                ? colors.glassBorder.withValues(alpha: 0.06)
+                : colors.border.withValues(alpha: 0.7),
+            width: 0.8,
+          ),
+          borderRadius: r,
+        ),
         color: colors.surfaceElevated,
-        boxShadow: [
+        shadows: [
           BoxShadow(
-            color: colors.shadow,
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+            color: colors.shadow.withValues(alpha: colors.isDark ? 0.5 : 1),
+            blurRadius: colors.isDark ? 22 : 14,
+            offset: Offset(0, colors.isDark ? 10 : 6),
           ),
         ],
       ),
-      child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+      child: ClipRSuperellipse(
+        borderRadius: r,
+        child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+      ),
     );
   }
 }

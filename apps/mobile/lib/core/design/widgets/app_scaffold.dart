@@ -5,33 +5,154 @@ import 'package:enznrinn/core/design/styles/app_theme.dart';
 import 'package:enznrinn/core/design/tokens/app_spacing.dart';
 import 'package:enznrinn/core/design/tokens/app_typography.dart';
 
-/// Themed screen background. Feature screens own their scroll view and pass
-/// their slivers; this widget only paints the background.
+/// Ambient background behind every screen.
+///
+/// Glass only reads as glass when there is something to refract: on a flat
+/// `#F2F2F7`/`#000000` fill a blurred slab looks like a slightly-off rectangle.
+/// These are large, low-opacity colour fields painted with gradients (no blur
+/// filter, no shader) so the cost is one paint pass — the backdrop filters above
+/// them then have real colour to smear.
+///
+/// In dark mode the fields are warmer and dimmer: pure black swallows a blur,
+/// so a faint tint is what makes the material visible at all.
+class AmbientBackdrop extends StatelessWidget {
+  const AmbientBackdrop({super.key, required this.child, this.intensity = 1});
+
+  final Widget child;
+
+  /// 0 flattens the backdrop (used by the appearance previews).
+  final double intensity;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    final dark = colors.isDark;
+
+    if (intensity <= 0) {
+      return ColoredBox(color: colors.background, child: child);
+    }
+
+    final primary = colors.primary;
+    final secondary = colors.secondary;
+    final warm = colors.isDark ? colors.primary : colors.warning;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(color: colors.background),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Stack(
+                children: [
+                  // Top-left: the theme accent, the colour the glass picks up
+                  // most, so it sits where headers float.
+                  Positioned(
+                    left: -140,
+                    top: -180,
+                    child: _Field(
+                      size: 500,
+                      color: primary.withValues(
+                        alpha: (dark ? 0.34 : 0.26) * intensity,
+                      ),
+                    ),
+                  ),
+                  // Right: secondary, to give the top edge a second hue.
+                  Positioned(
+                    right: -170,
+                    top: 20,
+                    child: _Field(
+                      size: 430,
+                      color: secondary.withValues(
+                        alpha: (dark ? 0.18 : 0.12) * intensity,
+                      ),
+                    ),
+                  ),
+                  // Bottom: warm bounce, behind the floating navigation bar.
+                  Positioned(
+                    left: 20,
+                    right: -80,
+                    bottom: -220,
+                    child: _Field(
+                      size: 560,
+                      color: warm.withValues(
+                        alpha: (dark ? 0.20 : 0.18) * intensity,
+                      ),
+                    ),
+                  ),
+                  // A mid-screen band: cards in the middle of a long list would
+                  // otherwise float over a flat area with nothing to refract.
+                  Positioned(
+                    left: -60,
+                    top: 360,
+                    child: _Field(
+                      size: 320,
+                      color: (dark ? secondary : primary).withValues(
+                        alpha: (dark ? 0.30 : 0.20) * intensity,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Positioned.fill(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+class _Field extends StatelessWidget {
+  const _Field({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: RadialGradient(
+        colors: [color, color.withValues(alpha: 0)],
+        stops: const [0, 1],
+      ),
+    ),
+  );
+}
+
+/// Screen background + ambient light. Feature screens own their scroll view and
+/// pass their slivers; this widget only paints what is behind them.
 class AppScaffold extends StatelessWidget {
   const AppScaffold({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: context.colors.background),
-        child: child,
-      );
+  Widget build(BuildContext context) => AmbientBackdrop(child: child);
 }
 
 /// Standard scroll container: bouncy physics, optional pull-to-refresh,
 /// horizontal screen padding and bottom navigation clearance.
+///
+/// Children are box widgets laid out by a `SliverList` — not slivers. A sliver
+/// passed here (the dashboard once passed a `SliverGap`) throws at paint time,
+/// which is what broke the "Transaksi Terbaru" section.
 class AppScrollView extends StatelessWidget {
   const AppScrollView({
     super.key,
     required this.slivers,
     this.onRefresh,
     this.padding = true,
+    this.topInset = true,
   });
 
   final List<Widget> slivers;
   final Future<void> Function()? onRefresh;
   final bool padding;
+  final bool topInset;
 
   @override
   Widget build(BuildContext context) {
@@ -43,17 +164,15 @@ class AppScrollView extends StatelessWidget {
         parent: AlwaysScrollableScrollPhysics(),
       ),
       slivers: [
-        SliverPadding(padding: EdgeInsets.only(top: insets.top)),
+        if (topInset) SliverPadding(padding: EdgeInsets.only(top: insets.top)),
         if (onRefresh != null)
           CupertinoSliverRefreshControl(
             onRefresh: onRefresh!,
             builder: (context, mode, pulled, trigger, extent) =>
                 mode == RefreshIndicatorMode.inactive
-                    ? const SizedBox.shrink()
-                    : const Center(child: CupertinoActivityIndicator()),
-          )
-        else
-          const SliverToBoxAdapter(child: SizedBox.shrink()),
+                ? const SizedBox.shrink()
+                : const Center(child: CupertinoActivityIndicator()),
+          ),
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: horizontal),
           sliver: SliverList.list(children: slivers),
@@ -62,16 +181,6 @@ class AppScrollView extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Simple sliver gap.
-class SliverGap extends StatelessWidget {
-  const SliverGap(this.height, {super.key});
-  final double height;
-
-  @override
-  Widget build(BuildContext context) =>
-      SliverToBoxAdapter(child: SizedBox(height: height));
 }
 
 /// Standard header: optional back button, title, subtitle and trailing action.
@@ -159,7 +268,8 @@ class HeaderIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
+    final theme = context.theme;
+    final colors = theme.colors;
     final accent = color ?? colors.primary;
     final button = GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -172,6 +282,13 @@ class HeaderIconButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: accent,
                   shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
                 ),
                 child: Icon(icon, size: iconSize, color: colors.surfaceElevated),
               )
@@ -222,11 +339,15 @@ class AppGroupedSurface extends StatelessWidget {
     required this.children,
     this.glass,
     this.radius = AppRadius.medium,
+    this.blur = true,
   });
 
   final List<Widget> children;
   final bool? glass;
   final double radius;
+
+  /// Repeated rows can skip the blur; the tint alone still reads as glass.
+  final bool blur;
 
   @override
   Widget build(BuildContext context) {
@@ -234,6 +355,7 @@ class AppGroupedSurface extends StatelessWidget {
     return AppSurface(
       radius: radius,
       glass: useGlass,
+      blur: blur,
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
@@ -254,12 +376,14 @@ class AppEmptyState extends StatelessWidget {
     required this.title,
     required this.message,
     this.compact = false,
+    this.action,
   });
 
   final IconData icon;
   final String title;
   final String message;
   final bool compact;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -267,20 +391,27 @@ class AppEmptyState extends StatelessWidget {
     final colors = theme.colors;
     return Padding(
       padding: EdgeInsets.symmetric(
-        vertical: compact ? AppSpacing.xl : 56,
+        vertical: compact ? AppSpacing.xl : 48,
         horizontal: AppSpacing.xl,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 72,
-            height: 72,
+            width: 68,
+            height: 68,
             decoration: BoxDecoration(
               color: colors.primaryLight,
               shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: colors.soft(colors.primary, alpha: 0.18),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
             ),
-            child: Icon(icon, size: 34, color: colors.primary),
+            child: Icon(icon, size: 30, color: colors.primary),
           ),
           const SizedBox(height: AppSpacing.base),
           Text(title, style: theme.headline, textAlign: TextAlign.center),
@@ -290,6 +421,10 @@ class AppEmptyState extends StatelessWidget {
             style: theme.subheadline.copyWith(color: colors.textSecondary),
             textAlign: TextAlign.center,
           ),
+          if (action != null) ...[
+            const SizedBox(height: AppSpacing.base),
+            action!,
+          ],
         ],
       ),
     );
@@ -315,7 +450,8 @@ class AppChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
+    final theme = context.theme;
+    final colors = theme.colors;
     final accent = color ?? colors.primary;
     final fg = selected ? accent : colors.textSecondary;
     final duration = MediaQuery.disableAnimationsOf(context)
@@ -337,7 +473,7 @@ class AppChip extends StatelessWidget {
             vertical: 7,
           ),
           decoration: BoxDecoration(
-            color: selected ? accent.withValues(alpha: 0.13) : null,
+            color: selected ? colors.soft(accent, alpha: 0.14) : null,
             borderRadius: AppRadius.pillAll,
             border: Border.all(
               color: selected ? accent : colors.border,
@@ -373,10 +509,10 @@ class AppDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 0.5,
-        margin: EdgeInsets.only(left: indent),
-        color: context.colors.separator,
-      );
+    height: 0.5,
+    margin: EdgeInsets.only(left: indent),
+    color: context.colors.separator,
+  );
 }
 
 /// Row icon bubble (e.g. settings rows).
@@ -394,15 +530,16 @@ class AppIconBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = color ?? context.colors.primary;
+    final colors = context.colors;
+    final accent = color ?? colors.primary;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.all(Radius.circular(size * 0.3)),
+        color: colors.soft(accent, alpha: 0.14),
+        borderRadius: BorderRadius.all(Radius.circular(size * 0.32)),
       ),
-      child: Icon(icon, size: size * 0.55, color: accent),
+      child: Icon(icon, size: size * 0.54, color: accent),
     );
   }
 }

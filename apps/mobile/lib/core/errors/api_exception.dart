@@ -18,5 +18,7 @@ class ApiException implements Exception {
 
   static const String internalError = 'INTERNAL_ERROR';
   static const String networkMessage = 'Tidak dapat terhubung ke server.';
+  static const String timeoutMessage =
+      'Server terlalu lama merespons. Coba lagi.';
   static const String serverMessage = 'Terjadi kesalahan pada server.';
 }

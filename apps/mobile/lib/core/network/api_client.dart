@@ -3,25 +3,31 @@ import 'package:dio/dio.dart';
 import 'package:enznrinn/core/config/env.dart';
 import 'package:enznrinn/core/errors/api_exception.dart';
 
-/// Dio client for the unchanged Go API.
+/// Dio client for the Go API.
 ///
 /// - Base path `/api/v1`
-/// - 15s timeout
+/// - One keep-alive connection reused across requests (no TCP/TLS handshake
+///   per call — the dominant cost against a remote host)
 /// - Parses the standard error envelope into [ApiException]
 class ApiClient {
   ApiClient({Dio? dio, String? baseUrl})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: (baseUrl ?? Env.apiBaseUrl) + Env.apiPrefix,
-                connectTimeout: Env.requestTimeout,
-                receiveTimeout: Env.requestTimeout,
-                sendTimeout: Env.requestTimeout,
-                contentType: Headers.jsonContentType,
-                responseType: ResponseType.json,
-                validateStatus: (_) => true,
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: (baseUrl ?? Env.apiBaseUrl) + Env.apiPrefix,
+              connectTimeout: Env.requestTimeout,
+              receiveTimeout: Env.requestTimeout,
+              sendTimeout: Env.requestTimeout,
+              contentType: Headers.jsonContentType,
+              responseType: ResponseType.json,
+              // gzip: JSON ledgers compress ~8x, and the client can decode it
+              // for free. Enabled explicitly because it is off by default on
+              // some platforms.
+              headers: const {'Accept-Encoding': 'gzip'},
+              validateStatus: (_) => true,
+            ),
+          );
 
   final Dio _dio;
 
@@ -59,7 +65,10 @@ class ApiClient {
     } on DioException catch (e) {
       throw ApiException(
         code: ApiException.internalError,
-        message: ApiException.networkMessage,
+        message: e.type == DioExceptionType.connectionTimeout ||
+                e.type == DioExceptionType.receiveTimeout
+            ? ApiException.timeoutMessage
+            : ApiException.networkMessage,
         status: e.response?.statusCode ?? 0,
       );
     } catch (_) {

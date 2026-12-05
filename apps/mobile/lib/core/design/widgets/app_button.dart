@@ -73,24 +73,20 @@ class _AppButtonState extends State<AppButton>
     final colors = theme.colors;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
+    // Foreground for a filled button: white, not `surfaceElevated`. In dark
+    // mode the elevated surface is near-black (#2C2C2E), which put black text
+    // on a saturated fill.
+    const onFill = Color(0xFFFFFFFF);
     final (bg, fg, border) = switch (widget.variant) {
-      AppButtonVariant.primary => (
-        colors.primary,
-        colors.surfaceElevated,
-        null,
-      ),
-      AppButtonVariant.secondary => (
-        colors.secondary,
-        colors.surfaceElevated,
-        null,
-      ),
+      AppButtonVariant.primary => (colors.primary, onFill, null),
+      AppButtonVariant.secondary => (colors.secondary, onFill, null),
       AppButtonVariant.outline => (
         const Color(0x00000000),
         colors.primary,
         colors.primary,
       ),
       AppButtonVariant.ghost => (const Color(0x00000000), colors.primary, null),
-      AppButtonVariant.danger => (colors.error, colors.surfaceElevated, null),
+      AppButtonVariant.danger => (colors.error, onFill, null),
       AppButtonVariant.glass => (
         colors.surfaceElevated.withValues(alpha: 0.55),
         colors.textPrimary,

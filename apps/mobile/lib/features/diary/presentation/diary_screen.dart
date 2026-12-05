@@ -10,6 +10,7 @@ import 'package:enznrinn/core/design/widgets/app_action_sheet.dart';
 import 'package:enznrinn/core/design/widgets/app_button.dart';
 import 'package:enznrinn/core/design/widgets/app_modal_sheet.dart';
 import 'package:enznrinn/core/design/widgets/app_scaffold.dart';
+import 'package:enznrinn/core/design/widgets/app_skeleton.dart';
 import 'package:enznrinn/core/design/widgets/app_text_field.dart';
 import 'package:enznrinn/core/models/models.dart';
 import 'package:enznrinn/core/utils/formatters.dart';
@@ -75,7 +76,8 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final colors = theme.colors;
-    final entries = ref.watch(savingsProvider.select((s) => s.diary));
+    final savings = ref.watch(savingsProvider);
+    final entries = savings.diary;
 
     final byDay = <String, DiaryEntry>{
       for (final entry in entries) dateKey(entry.date): entry,
@@ -160,12 +162,17 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          if (entries.isEmpty)
-            const AppEmptyState(
-              icon: CupertinoIcons.book,
-              title: 'Belum ada catatan',
-              message: 'Ketuk tanggal di kalender untuk mulai menulis.',
-              compact: true,
+          if (savings.isFirstLoad && entries.isEmpty)
+            const _DiarySkeleton()
+          else if (entries.isEmpty)
+            const AppSurface(
+              radius: AppRadius.large,
+              child: AppEmptyState(
+                icon: CupertinoIcons.book,
+                title: 'Belum ada catatan',
+                message: 'Ketuk tanggal di kalender untuk mulai menulis.',
+                compact: true,
+              ),
             )
           else
             for (final entry in entries.take(6)) ...[
@@ -283,7 +290,7 @@ class _DiaryGrid extends StatelessWidget {
           child: Container(
             margin: const EdgeInsets.all(1.5),
             decoration: BoxDecoration(
-              color: isToday ? colors.primary.withValues(alpha: 0.12) : null,
+              color: isToday ? colors.soft(colors.primary, alpha: 0.12) : null,
               borderRadius: AppRadius.smallAll,
             ),
             child: Column(
@@ -567,4 +574,43 @@ class _DiarySheetState extends ConsumerState<DiarySheet> {
       ],
     );
   }
+}
+
+class _DiarySkeleton extends StatelessWidget {
+  const _DiarySkeleton();
+
+  @override
+  Widget build(BuildContext context) => SkeletonScope(
+    child: Column(
+      children: [
+        for (var i = 0; i < 3; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
+          const AppSurface(
+            radius: AppRadius.medium,
+            blur: false,
+            padding: EdgeInsets.all(AppSpacing.base),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 30, child: SkeletonBox(width: 22, height: 22)),
+                SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonBox(width: 118, height: 11, radius: 5),
+                      SizedBox(height: 8),
+                      SkeletonBox(width: double.infinity, height: 10, radius: 5),
+                      SizedBox(height: 6),
+                      SkeletonBox(width: 150, height: 10, radius: 5),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
 }

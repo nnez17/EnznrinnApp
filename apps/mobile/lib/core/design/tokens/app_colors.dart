@@ -66,6 +66,20 @@ class AppColors {
 
   bool get isDark => brightness == Brightness.dark;
 
+  /// Turns a fixed light pastel (server-supplied phase colours) into a surface
+  /// that belongs to the active theme. In light mode it is the pastel itself;
+  /// in dark mode the pastel is used as a tint over the elevated surface, so
+  /// the hue survives without a glowing light block on a black page.
+  Color pastelSurface(Color pastel) => isDark
+      ? Color.alphaBlend(pastel.withValues(alpha: 0.16), surface)
+      : pastel;
+
+  /// A low-alpha wash of [color] that works on both backgrounds. Dark mode
+  /// needs a stronger alpha for the same perceived tint, so soft fills read as
+  /// deliberate instead of muddy.
+  Color soft(Color color, {double alpha = 0.13}) =>
+      color.withValues(alpha: isDark ? alpha + 0.07 : alpha);
+
   static const AppColors light = AppColors(
     name: 'light',
     brightness: Brightness.light,
@@ -83,7 +97,9 @@ class AppColors {
     errorLight: Color(0xFFFDEDEC),
     textPrimary: Color(0xFF000000),
     textSecondary: Color(0xFF8E8E93),
-    textTertiary: Color(0xFFC7C7CC),
+    // Not #C7C7CC: that is a *fill* tone, and as text on white it lands at
+    // ~1.6:1. Captions still need to be readable.
+    textTertiary: Color(0xFF9A9AA0),
     border: Color(0xFFE5E5EA),
     separator: Color(0xFFE5E5EA),
     shadow: Color(0x14000000),
@@ -103,7 +119,7 @@ class AppColors {
     surface: Color(0xFF1C1C1E),
     surfaceElevated: Color(0xFF2C2C2E),
     primary: Color(0xFF0A84FF),
-    primaryLight: Color(0xFF1E3A5F),
+    primaryLight: Color(0xFF0E2A45),
     secondary: Color(0xFF5E5CE6),
     success: Color(0xFF30D158),
     successLight: Color(0xFF1B3D2E),
@@ -112,8 +128,10 @@ class AppColors {
     error: Color(0xFFFF453A),
     errorLight: Color(0xFF4D1A1A),
     textPrimary: Color(0xFFFFFFFF),
-    textSecondary: Color(0xFF8E8E93),
-    textTertiary: Color(0xFF48484A),
+    textSecondary: Color(0xFFA8A8AE),
+    // Tertiary sits on glass slabs, not on flat black: too dark and the
+    // "Saldo …" captions disappear into the material.
+    textTertiary: Color(0xFF8E8E96),
     border: Color(0xFF38383A),
     separator: Color(0xFF38383A),
     shadow: Color(0x4D000000),
@@ -143,7 +161,7 @@ class AppColors {
     errorLight: Color(0xFFFDEDEC),
     textPrimary: Color(0xFF000000),
     textSecondary: Color(0xFF8E8E93),
-    textTertiary: Color(0xFFC7C7CC),
+    textTertiary: Color(0xFF9A9AA0),
     border: Color(0xFFE5E5EA),
     separator: Color(0xFFE5E5EA),
     shadow: Color(0x1AFC809F),

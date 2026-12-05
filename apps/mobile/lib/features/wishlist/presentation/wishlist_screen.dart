@@ -10,6 +10,7 @@ import 'package:enznrinn/core/design/widgets/app_action_sheet.dart';
 import 'package:enznrinn/core/design/widgets/app_button.dart';
 import 'package:enznrinn/core/design/widgets/app_modal_sheet.dart';
 import 'package:enznrinn/core/design/widgets/app_scaffold.dart';
+import 'package:enznrinn/core/design/widgets/app_skeleton.dart';
 import 'package:enznrinn/core/design/widgets/app_text_field.dart';
 import 'package:enznrinn/core/models/models.dart';
 import 'package:enznrinn/core/utils/formatters.dart';
@@ -75,7 +76,8 @@ class _WishlistScreenState extends ConsumerState<WishlistScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final items = ref.watch(savingsProvider.select((s) => s.wishlist));
+    final savings = ref.watch(savingsProvider);
+    final items = savings.wishlist;
     final filtered = _filter == null
         ? items
         : items.where((w) => w.user == _filter).toList(growable: false);
@@ -117,11 +119,29 @@ class _WishlistScreenState extends ConsumerState<WishlistScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          if (filtered.isEmpty)
-            const AppEmptyState(
-              icon: CupertinoIcons.sparkles,
-              title: 'Belum ada wishlist',
-              message: 'Tambahkan aktivitas atau impian bersama',
+          if (savings.isFirstLoad && items.isEmpty)
+            const _WishlistSkeleton()
+          else if (filtered.isEmpty)
+            AppSurface(
+              radius: AppRadius.large,
+              child: AppEmptyState(
+                icon: CupertinoIcons.sparkles,
+                title: _filter == null
+                    ? 'Belum ada wishlist'
+                    : 'Belum ada untuk ${_filter!.label}',
+                message: _filter == null
+                    ? 'Tambahkan aktivitas atau impian bersama'
+                    : 'Coba pilih filter lain atau tambah item baru.',
+                compact: true,
+                action: _filter == null
+                    ? null
+                    : AppButton(
+                        title: 'Lihat semua',
+                        variant: AppButtonVariant.outline,
+                        size: AppButtonSize.small,
+                        onPressed: () => setState(() => _filter = null),
+                      ),
+              ),
             )
           else
             for (var i = 0; i < filtered.length; i++) ...[
@@ -174,6 +194,15 @@ class _WishlistCard extends StatelessWidget {
         ),
       Priority.high => (color: colors.error, icon: CupertinoIcons.arrow_up),
     };
+    // Pull the label colour toward the text colour so light tokens (Kharin
+    // success) and saturated tokens on dark cards both stay legible.
+    final prioFg =
+        Color.lerp(
+          prio.color,
+          colors.textPrimary,
+          colors.isDark ? 0.35 : 0.15,
+        ) ??
+        prio.color;
 
     return AppSurface(
       glass: context.usesGlass,
@@ -258,7 +287,7 @@ class _WishlistCard extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.13),
+                        color: colors.soft(accent),
                         borderRadius: AppRadius.smallAll,
                       ),
                       child: Row(
@@ -288,18 +317,20 @@ class _WishlistCard extends StatelessWidget {
                   vertical: 2,
                 ),
                 decoration: BoxDecoration(
-                  color: prio.color.withValues(alpha: 0.15),
+                  color: colors.soft(prio.color, alpha: 0.16),
                   borderRadius: AppRadius.smallAll,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(prio.icon, size: 9, color: prio.color),
+                    Icon(prio.icon, size: 9, color: prioFg),
                     const SizedBox(width: 3),
                     Text(
                       item.priority.label,
-                      style: AppTypography.labelSmall
-                          .copyWith(color: prio.color, fontSize: 10),
+                      style: AppTypography.labelSmall.copyWith(
+                        color: prioFg,
+                        fontSize: 10,
+                      ),
                     ),
                   ],
                 ),
@@ -483,7 +514,7 @@ class _WishlistSheetState extends ConsumerState<WishlistSheet> {
                   ),
                   decoration: BoxDecoration(
                     color: _user == user
-                        ? userColor(user).withValues(alpha: 0.13)
+                        ? colors.soft(userColor(user))
                         : null,
                     borderRadius: AppRadius.pillAll,
                     border: Border.all(
@@ -544,4 +575,44 @@ class _WishlistSheetState extends ConsumerState<WishlistSheet> {
       ],
     );
   }
+}
+
+class _WishlistSkeleton extends StatelessWidget {
+  const _WishlistSkeleton();
+
+  @override
+  Widget build(BuildContext context) => SkeletonScope(
+    child: Column(
+      children: [
+        for (var i = 0; i < 4; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
+          const AppSurface(
+            radius: AppRadius.large,
+            blur: false,
+            padding: EdgeInsets.all(AppSpacing.base),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonBox.circle(size: 24),
+                SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonBox(width: 160, height: 13, radius: 6),
+                      SizedBox(height: 8),
+                      SkeletonBox(width: 92, height: 11, radius: 5),
+                      SizedBox(height: 10),
+                      SkeletonBox(width: 64, height: 14, radius: 7),
+                    ],
+                  ),
+                ),
+                SkeletonBox(width: 54, height: 18, radius: 9),
+              ],
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
 }

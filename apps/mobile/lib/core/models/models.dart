@@ -79,6 +79,46 @@ enum CyclePhase {
       };
 }
 
+/// Everything the savings home renders, in one server response
+/// (`GET /dashboard`). One round trip replaces five.
+@immutable
+class Dashboard {
+  const Dashboard({
+    required this.balance,
+    required this.recent,
+    required this.target,
+    required this.wishlist,
+    required this.diary,
+  });
+
+  final Balance balance;
+  final List<Transaction> recent;
+  final SavingsTarget? target;
+  final List<WishlistItem> wishlist;
+  final List<DiaryEntry> diary;
+
+  factory Dashboard.fromJson(Map<String, dynamic> json) => Dashboard(
+    balance: Balance.fromJson(
+      json['balance'] as Map<String, dynamic>? ?? const {},
+    ),
+    recent: [
+      for (final item in json['recent'] as List<dynamic>? ?? const [])
+        Transaction.fromJson(item as Map<String, dynamic>),
+    ],
+    target: json['target'] == null
+        ? null
+        : SavingsTarget.fromJson(json['target'] as Map<String, dynamic>),
+    wishlist: [
+      for (final item in json['wishlist'] as List<dynamic>? ?? const [])
+        WishlistItem.fromJson(item as Map<String, dynamic>),
+    ],
+    diary: [
+      for (final item in json['diary'] as List<dynamic>? ?? const [])
+        DiaryEntry.fromJson(item as Map<String, dynamic>),
+    ],
+  );
+}
+
 /// Filtered history page + totals, both computed by the server.
 @immutable
 class HistoryPage {

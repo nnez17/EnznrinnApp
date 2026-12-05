@@ -69,5 +69,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- Enables the Flutter GPU API, which liquid_glass_renderer needs for
+	     refracted glass. Without it the renderer falls back to FakeGlass. -->
+	<key>FLTEnableFlutterGPU</key>
+	<true/>
 </dict>
 </plist>

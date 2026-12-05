@@ -33,6 +33,7 @@ func Register(r *gin.Engine, cfg config.Config, h *handlers.Handler) {
 		api.DELETE("/transactions/:id", h.DeleteTransaction)
 
 		api.GET("/balance", h.GetBalance)
+		api.GET("/dashboard", h.GetDashboard)
 
 		api.GET("/targets", h.ListTargets)
 		api.POST("/targets", h.CreateTarget)

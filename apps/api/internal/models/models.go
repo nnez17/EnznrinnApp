@@ -122,6 +122,18 @@ type HistoryPage struct {
 	Total   int            `json:"total"`
 }
 
+// Dashboard is everything the savings home screen needs, in one round trip:
+// the balance, the running-balance ledger, the active target and a short list
+// of recent transactions. Previously the client fired five requests
+// (transactions + balance + targets + wishlist + diary) on every sync.
+type Dashboard struct {
+	Balance   Balance      `json:"balance"`
+	Recent    []Transaction `json:"recent"`
+	Target    *Target      `json:"target"`
+	Wishlist  []WishlistItem `json:"wishlist"`
+	Diary     []DiaryEntry `json:"diary"`
+}
+
 // CyclePhase is the wire name shared with the client.
 type CyclePhase string
 

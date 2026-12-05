@@ -19,6 +19,8 @@ final transactionsApiProvider =
     Provider((ref) => TransactionsApi(ref.watch(apiClientProvider)));
 final balanceApiProvider =
     Provider((ref) => BalanceApi(ref.watch(apiClientProvider)));
+final dashboardApiProvider =
+    Provider((ref) => DashboardApi(ref.watch(apiClientProvider)));
 final targetsApiProvider =
     Provider((ref) => TargetsApi(ref.watch(apiClientProvider)));
 final wishlistApiProvider =
@@ -82,43 +84,41 @@ class SavingsController extends Notifier<SavingsState> {
   SavingsState build() => const SavingsState();
 
   Future<void> _reloadAfterTxChange() async {
-    final transactionsApi = ref.read(transactionsApiProvider);
-    final balanceApi = ref.read(balanceApiProvider);
-    final results = await Future.wait([
-      transactionsApi.list(),
-      balanceApi.get(),
-    ]);
+    final dashboard = await ref.read(dashboardApiProvider).get();
     state = state.copyWith(
-      transactions: results[0] as List<Transaction>,
-      balance: results[1] as Balance,
+      recent: dashboard.recent,
+      balance: dashboard.balance,
+      target: dashboard.target,
+      clearTarget: dashboard.target == null,
+      lastSynced: DateTime.now(),
     );
   }
 
+  /// One request for the whole home screen. A refresh keeps the current data on
+  /// screen (no flash of skeletons) and only a first load shows placeholders.
   Future<void> sync() async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    final first = !state.hasData;
+    state = state.copyWith(
+      phase: first ? LoadPhase.firstLoad : LoadPhase.refreshing,
+      clearError: true,
+    );
     try {
-      final results = await Future.wait([
-        ref.read(transactionsApiProvider).list(),
-        ref.read(balanceApiProvider).get(),
-        ref.read(targetsApiProvider).list(),
-      ]);
+      final dashboard = await ref.read(dashboardApiProvider).get();
       state = state.copyWith(
-        transactions: results[0] as List<Transaction>,
-        balance: results[1] as Balance,
-        target: (results[2] as List<SavingsTarget>).firstOrNull,
-        clearTarget: (results[2] as List<SavingsTarget>).isEmpty,
-        isLoading: false,
-        isOnline: true,
+        recent: dashboard.recent,
+        balance: dashboard.balance,
+        target: dashboard.target,
+        clearTarget: dashboard.target == null,
+        wishlist: dashboard.wishlist,
+        diary: dashboard.diary,
+        phase: LoadPhase.done,
         lastSynced: DateTime.now(),
+        clearError: true,
       );
-      // Secondary data loads in parallel; failures must not fail the sync.
-      _loadWishlist();
-      _loadDiary();
     } catch (e) {
       state = state.copyWith(
-        isLoading: false,
-        isOnline: false,
-        error: _message(e, 'Sync gagal'),
+        phase: LoadPhase.failed,
+        error: _message(e, 'Gagal memuat data'),
       );
     }
   }
@@ -161,7 +161,6 @@ class SavingsController extends Notifier<SavingsState> {
             note: note,
           );
       await _reloadAfterTxChange();
-      state = state.copyWith(isOnline: true);
       return null;
     } catch (e) {
       state = state.copyWith(error: _message(e, 'Gagal menyimpan transaksi'));

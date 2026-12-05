@@ -82,6 +82,25 @@ void main() {
       expect(spec.glass.blurSigma, 0);
       expect(spec.glass.tintOpacity(AppColors.light), greaterThan(0.9));
     });
+
+    test('liquid glass stays thin enough to show its own blur', () {
+      // A tint near 1.0 turns the slab into a card and hides the blur, which is
+      // the failure this pins: glass has to be mostly see-through.
+      expect(GlassTokens.liquid.tintOpacity(AppColors.light), lessThan(0.25));
+      expect(GlassTokens.liquid.tintOpacity(AppColors.dark), lessThan(0.35));
+      // ...while regular glass is allowed to be denser (it has no refraction).
+      expect(
+        GlassTokens.regular.tintOpacity(AppColors.dark),
+        greaterThan(GlassTokens.liquid.tintOpacity(AppColors.dark)),
+      );
+    });
+
+    test('liquid glass has a lit rim; regular glass does not', () {
+      expect(GlassTokens.liquid.rimOpacity(AppColors.light), greaterThan(0.5));
+      expect(GlassTokens.liquid.rimWidth, greaterThan(1));
+      expect(GlassTokens.regular.rimOpacity(AppColors.light), 0);
+      expect(GlassTokens.flat.rimOpacity(AppColors.dark), 0);
+    });
   });
 
   group('buttons', () {

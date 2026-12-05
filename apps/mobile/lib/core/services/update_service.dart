@@ -1,12 +1,8 @@
-import 'dart:async';
-import 'dart:io';
-
 import 'package:dio/dio.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'package:enznrinn/core/config/env.dart';
+import 'package:enznrinn/core/services/installer.dart';
 
 class UpdateInfo {
   const UpdateInfo({
@@ -22,10 +18,17 @@ class UpdateInfo {
 
 /// Native APK update channel: reads the GitHub release assets the existing CI
 /// publishes, downloads the APK and hands it to the system installer.
+///
+/// The download/install half is behind [installer] because it needs `dart:io`;
+/// the web build (widget previews, devtools) gets a no-op implementation, so
+/// this file compiles everywhere.
 class UpdateService {
-  UpdateService({Dio? dio}) : _dio = dio ?? Dio();
+  UpdateService({Dio? dio, ApkInstaller? installer})
+    : _dio = dio ?? Dio(),
+      _installer = installer ?? createInstaller();
 
   final Dio _dio;
+  final ApkInstaller _installer;
 
   String _currentVersion = Env.appVersion;
 
@@ -39,9 +42,9 @@ class UpdateService {
     return _currentVersion;
   }
 
-  /// `null` when there is no newer release (or not on Android).
+  /// `null` when there is no newer release (or the platform cannot install).
   Future<UpdateInfo?> check() async {
-    if (!Platform.isAndroid) return null;
+    if (!_installer.supported) return null;
     try {
       final res = await _dio.get<List<dynamic>>(
         'https://api.github.com/repos/${Env.releaseRepo}/releases',
@@ -52,11 +55,14 @@ class UpdateService {
       if (releases == null || releases.isEmpty) return null;
       final release = releases.first as Map<String, dynamic>;
       final assets = (release['assets'] as List<dynamic>? ?? const []);
-      final apk = assets.cast<Map<String, dynamic>>().where(
-            (a) => (a['name'] as String? ?? '').endsWith('.apk'),
-          );
+      final apk = assets
+          .cast<Map<String, dynamic>>()
+          .where((a) => (a['name'] as String? ?? '').endsWith('.apk'));
       if (apk.isEmpty) return null;
-      final latest = (release['tag_name'] as String? ?? '').replaceFirst('v', '');
+      final latest = (release['tag_name'] as String? ?? '').replaceFirst(
+        'v',
+        '',
+      );
       final current = await currentVersion();
       if (latest.isEmpty || !isNewer(latest, current)) return null;
       return UpdateInfo(
@@ -73,25 +79,7 @@ class UpdateService {
   Future<void> downloadAndInstall(
     String url, {
     void Function(double progress)? onProgress,
-  }) async {
-    final dir = await getTemporaryDirectory();
-    final path = '${dir.path}/update.apk';
-    final file = File(path);
-    if (await file.exists()) await file.delete();
-
-    await _dio.download(
-      url,
-      path,
-      onReceiveProgress: (received, total) {
-        if (total > 0) onProgress?.call(received / total);
-      },
-    );
-
-    await OpenFilex.open(
-      path,
-      type: 'application/vnd.android.package-archive',
-    );
-  }
+  }) => _installer.downloadAndInstall(_dio, url, onProgress: onProgress);
 
   static bool isNewer(String a, String b) {
     final pa = a.split('.').map((e) => int.tryParse(e) ?? 0).toList();

@@ -35,6 +35,14 @@ func (r *Repo) ListUsers(ctx context.Context) ([]models.User, error) {
 	return out, rows.Err()
 }
 
+// UserIDByName resolves the legacy display name in one indexed query instead
+// of listing every user and scanning in Go.
+func (r *Repo) UserIDByName(ctx context.Context, name string) (int, error) {
+	var id int
+	err := r.pool.QueryRow(ctx, `SELECT id FROM users WHERE name = $1`, name).Scan(&id)
+	return id, err
+}
+
 func (r *Repo) UserExists(ctx context.Context, id int) (bool, error) {
 	var ok bool
 	err := r.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)`, id).Scan(&ok)
@@ -75,6 +83,60 @@ func scanTx(row pgx.Row) (models.Transaction, error) {
 
 func (r *Repo) ListTransactions(ctx context.Context) ([]models.Transaction, error) {
 	rows, err := r.pool.Query(ctx, txSelect+` ORDER BY t.transaction_date DESC, t.id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []models.Transaction
+	for rows.Next() {
+		t, err := scanTx(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// ListRecentTransactions is ListTransactions with a LIMIT: the dashboard shows
+// a handful of rows, so the server must not ship the whole ledger to draw it.
+func (r *Repo) ListRecentTransactions(ctx context.Context, limit int) ([]models.Transaction, error) {
+	if limit <= 0 {
+		limit = 10
+	}
+	rows, err := r.pool.Query(ctx,
+		txSelect+` ORDER BY t.transaction_date DESC, t.id DESC LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []models.Transaction
+	for rows.Next() {
+		t, err := scanTx(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// ListHistory filters in SQL instead of loading every row and dropping most of
+// them in Go. Empty filters mean "all"; the summary stays global (it is the
+// whole-ledger strip above the list, not the filtered subset's total).
+//
+// The filter runs in an outer query on purpose: the running balance is a window
+// function over the WHOLE ledger, so filtering inside the same SELECT would
+// recompute each row's balance from only the surviving rows (an expense-only
+// view showed -30000 instead of the real 70000).
+func (r *Repo) ListHistory(ctx context.Context, txType, user string) ([]models.Transaction, error) {
+	// The projection mirrors txSelect so scanTx keeps working; the filter only
+	// ever references columns the subquery actually exposes.
+	rows, err := r.pool.Query(ctx, `
+SELECT id, user_id, name, type, amount, note, transaction_date, balance
+FROM (`+txSelect+`) AS ledger
+WHERE ($1 = '' OR type = $1) AND ($2 = '' OR name = $2)
+ORDER BY transaction_date DESC, id DESC`, txType, user)
 	if err != nil {
 		return nil, err
 	}

@@ -224,6 +224,26 @@ func (h *Handler) GetBalance(c *gin.Context) {
 	c.JSON(http.StatusOK, b)
 }
 
+// GetDashboard returns balance + recent transactions + target + wishlist +
+// diary in one response, so the home screen makes one request instead of five.
+func (h *Handler) GetDashboard(c *gin.Context) {
+	limit := 10
+	if v := c.Query("recent"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 50 {
+			fail(c, apperr.Validation("Jumlah transaksi terbaru tidak valid."))
+			return
+		}
+		limit = n
+	}
+	d, err := h.svc.Dashboard(c.Request.Context(), limit)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, d)
+}
+
 // ── Targets ──
 
 func (h *Handler) ListTargets(c *gin.Context) {

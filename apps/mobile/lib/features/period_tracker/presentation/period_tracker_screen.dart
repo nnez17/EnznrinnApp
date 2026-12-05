@@ -160,7 +160,9 @@ class CountdownCard extends StatelessWidget {
     };
 
     final accent = meta == null ? colors.primary : Color(meta.color);
-    final accentBg = meta == null ? colors.primaryLight : Color(meta.bgColor);
+    final accentBg = meta == null
+        ? colors.primaryLight
+        : colors.pastelSurface(Color(meta.bgColor));
 
     return AppSurface(
       glass: context.usesGlass,
@@ -239,14 +241,17 @@ class CountdownCard extends StatelessWidget {
                 ),
                 if (status.hasStarted) ...[
                   const SizedBox(height: AppSpacing.lg),
-                  Row(
+                  // Wrap, not Row: both pills must survive a narrow screen and
+                  // a large text scale.
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
                     children: [
                       _InfoPill(
                         icon: CupertinoIcons.calendar,
                         label: 'Hari ke-${status.dayInCycle}',
                         background: accentBg,
                       ),
-                      const SizedBox(width: AppSpacing.sm),
                       _InfoPill(
                         icon: CupertinoIcons.arrow_2_squarepath,
                         label: 'Siklus ${overview.cycleLength} hr',
@@ -278,6 +283,9 @@ class _InfoPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    // The pastel background is dark in dark mode, so secondary grey would sit
+    // at roughly 2:1 contrast on it. Follow the theme's readable text colour.
+    final fg = colors.isDark ? colors.textPrimary : colors.textSecondary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -287,14 +295,11 @@ class _InfoPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: colors.textSecondary),
+          Icon(icon, size: 11, color: fg),
           const SizedBox(width: 4),
           Text(
             label,
-            style: AppTypography.caption.copyWith(
-              color: colors.textSecondary,
-              fontSize: 11,
-            ),
+            style: AppTypography.caption.copyWith(color: fg, fontSize: 11),
           ),
         ],
       ),
@@ -517,7 +522,7 @@ class _DayCell extends StatelessWidget {
     final background = day.isToday
         ? colors.primary
         : meta != null
-        ? Color(meta.bgColor)
+        ? colors.pastelSurface(Color(meta.bgColor))
         : day.isFuture
         ? null
         : colors.surface;
@@ -545,7 +550,7 @@ class _DayCell extends StatelessWidget {
               color: day.isToday
                   ? colors.surfaceElevated
                   : meta != null
-                  ? const Color(0xFF1C1C1E)
+                  ? Color(meta.color)
                   : day.isFuture
                   ? colors.textTertiary
                   : colors.textPrimary,
@@ -634,7 +639,7 @@ class PhaseDetailSheet extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: Color(info.bgColor),
+            color: colors.pastelSurface(Color(info.bgColor)),
             borderRadius: AppRadius.mediumAll,
           ),
           child: Row(

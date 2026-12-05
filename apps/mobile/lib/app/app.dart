@@ -105,22 +105,28 @@ class AppShell extends ConsumerWidget {
     // Rebuild the bar when appearance changes so its material swaps live.
     ref.watch(appSettingsProvider.select((s) => (s.appearance, s.themeMode)));
 
-    return Stack(
-      children: [
-        Positioned.fill(child: navigationShell),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: AppNavigationBar(
-            currentIndex: navigationShell.currentIndex,
-            onSelect: (index) => navigationShell.goBranch(
-              index,
-              initialLocation: index == navigationShell.currentIndex,
+    // NOTE: no LiquidGlassLayer here. A layer paints its glass shapes *below*
+    // its child, so wrapping the shell would draw every card behind the content
+    // that covers it — the glass disappeared entirely. Each LiquidGlassSurface
+    // owns a correctly-scoped layer instead (LiquidGlass.auto).
+    return BackdropGroup(
+      child: Stack(
+        children: [
+          Positioned.fill(child: navigationShell),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: AppNavigationBar(
+              currentIndex: navigationShell.currentIndex,
+              onSelect: (index) => navigationShell.goBranch(
+                index,
+                initialLocation: index == navigationShell.currentIndex,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -149,11 +155,13 @@ class EnznrinnApp extends ConsumerWidget {
         primaryColor: colors.primary,
         scaffoldBackgroundColor: colors.background,
         barBackgroundColor: colors.surfaceElevated,
-        textTheme: const CupertinoTextThemeData(
+        // Default text colour must follow the theme: a hardcoded black style
+        // here is what made every default label invisible in dark mode.
+        textTheme: CupertinoTextThemeData(
           textStyle: TextStyle(
             fontFamily: 'SFProRounded',
             fontSize: 16,
-            color: Color(0xFF000000),
+            color: colors.textPrimary,
           ),
         ),
       ),

@@ -74,20 +74,66 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _downloadUpdate(UpdateInfo info) async {
     final progress = ValueNotifier<double>(0);
     if (!mounted) return;
-    showAppActionSheet(
+    var sheetOpen = true;
+    final sheetFuture = showAppActionSheet(
       context,
       title: 'Mengunduh update',
       message:
           'Mohon tunggu, aplikasi akan membuka pemasang setelah unduhan '
           'selesai.',
-      actions: [AppSheetAction(label: 'Tutup', cancel: true, onPressed: () {})],
-    );
+      content: ValueListenableBuilder<double>(
+        valueListenable: progress,
+        builder: (context, value, _) {
+          final clamped = value.clamp(0.0, 1.0);
+          final percent = (clamped * 100).round();
+          final colors = context.colors;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: AppRadius.pillAll,
+                child: Container(
+                  height: 6,
+                  width: double.infinity,
+                  color: colors.border,
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: clamped,
+                    child: Container(color: colors.primary),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '$percent%',
+                style: AppTypography.footnote.copyWith(
+                  color: colors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      actions: [const AppSheetAction(label: 'Tutup', cancel: true, onPressed: _noop)],
+    ).whenComplete(() {
+      sheetOpen = false;
+      progress.dispose();
+    });
     try {
       await _updates.downloadAndInstall(
         info.url,
-        onProgress: (value) => progress.value = value,
+        onProgress: (value) {
+          if (sheetOpen) progress.value = value;
+        },
       );
+      if (mounted && sheetOpen) {
+        Navigator.of(context, rootNavigator: true).maybePop();
+      }
     } catch (e) {
+      if (mounted && sheetOpen) {
+        Navigator.of(context, rootNavigator: true).maybePop();
+      }
       if (!mounted) return;
       await showAppActionSheet(
         context,
@@ -97,9 +143,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const AppSheetAction(label: 'OK', onPressed: _noop, cancel: true),
         ],
       );
-    } finally {
-      progress.dispose();
     }
+    await sheetFuture;
   }
 
   @override
@@ -347,10 +392,10 @@ class _AppearanceOption extends StatelessWidget {
                 ),
               ),
               child: selected
-                  ? Icon(
+                  ? const Icon(
                       CupertinoIcons.checkmark,
                       size: 12,
-                      color: colors.surfaceElevated,
+                      color: Color(0xFFFFFFFF),
                     )
                   : null,
             ),
@@ -362,7 +407,8 @@ class _AppearanceOption extends StatelessWidget {
 }
 
 /// Material preview used by the appearance selector. Renders the actual
-/// surface widget so what you see is what the app uses.
+/// surface widget over the actual ambient backdrop, so what you see is what
+/// the app paints — including the refraction, which a flat swatch hides.
 class AppearancePreview extends StatelessWidget {
   const AppearancePreview({
     super.key,
@@ -382,81 +428,110 @@ class AppearancePreview extends StatelessWidget {
     final colors = themeMode.colors;
     final spec = AppearanceSpec.resolve(appearance);
     final previewTheme = AppTheme.resolve(themeMode, appearance);
+    final dark = colors.isDark;
 
-    final Widget body = Container(
+    // The thumbnail is small, so it has to exaggerate what distinguishes each
+    // material: a busy, saturated backdrop, and a card that covers most of it.
+    // A card floating on a plain field makes all three look identical.
+    final body = SizedBox(
       width: width,
       height: height,
-      decoration: BoxDecoration(
-        borderRadius: AppRadius.mediumAll,
-        color: colors.background,
-        border: Border.all(color: colors.border, width: 0.6),
-      ),
-      child: Stack(
-        children: [
-          // Backdrop shapes so blur is visible in the preview.
-          Positioned(
-            left: 6,
-            top: 8,
-            child: _PreviewDot(color: colors.primary, size: 22),
-          ),
-          Positioned(
-            right: 10,
-            top: 16,
-            child: _PreviewDot(color: colors.secondary, size: 16),
-          ),
-          Positioned(
-            left: 26,
-            bottom: 6,
-            child: _PreviewDot(color: colors.success, size: 14),
-          ),
-          Center(
-            child: SizedBox(
-              width: width * 0.62,
-              height: height * 0.5,
-              child: AppThemeScope(
-                theme: previewTheme,
-                child: appearance == AppAppearance.modernIOS
-                    ? _solidPreview(colors)
-                    : appearance == AppAppearance.liquidGlass
-                    ? LiquidGlassSurface(
-                        radius: AppRadius.small,
-                        blurEnabled: spec.blurEnabled,
-                        padding: const EdgeInsets.all(4),
-                        child: _previewLines(colors),
-                      )
-                    : RegularGlassSurface(
-                        radius: AppRadius.small,
-                        blurEnabled: spec.blurEnabled,
-                        padding: const EdgeInsets.all(4),
-                        child: _previewLines(colors),
-                      ),
+      child: AppThemeScope(
+        theme: previewTheme,
+        child: ClipRSuperellipse(
+          borderRadius: AppRadius.mediumAll,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: colors.background),
+              // Backdrop: three overlapping colour fields, the thing the glass
+              // is supposed to refract.
+              Positioned(
+                left: -width * 0.18,
+                top: -height * 0.30,
+                child: _Dot(color: colors.primary, size: width * 0.62),
               ),
-            ),
+              Positioned(
+                right: -width * 0.14,
+                top: height * 0.10,
+                child: _Dot(color: colors.secondary, size: width * 0.50),
+              ),
+              Positioned(
+                left: width * 0.16,
+                bottom: -height * 0.34,
+                child: _Dot(
+                  color: dark ? colors.primary : colors.warning,
+                  size: width * 0.56,
+                ),
+              ),
+              Center(
+                child: SizedBox(
+                  width: width * 0.74,
+                  height: height * 0.46,
+                  child: switch (appearance) {
+                    AppAppearance.modernIOS => _solidPreview(colors),
+                    AppAppearance.liquidGlass => LiquidGlassSurface(
+                      radius: AppRadius.small,
+                      blurEnabled: spec.blurEnabled,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: _previewLines(colors),
+                    ),
+                    AppAppearance.regularGlass => RegularGlassSurface(
+                      radius: AppRadius.small,
+                      blurEnabled: spec.blurEnabled,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: _previewLines(colors),
+                    ),
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
 
-    return ClipRRect(borderRadius: AppRadius.mediumAll, child: body);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.mediumAll,
+        border: Border.all(color: colors.border, width: 0.6),
+      ),
+      child: body,
+    );
   }
 
   Widget _solidPreview(AppColors colors) => Container(
     decoration: BoxDecoration(
       color: colors.surfaceElevated,
       borderRadius: AppRadius.smallAll,
-      border: Border.all(color: colors.border, width: 0.6),
+      border: Border.all(
+        color: colors.isDark
+            ? colors.glassBorder.withValues(alpha: 0.08)
+            : colors.border,
+        width: 0.6,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: colors.shadow,
+          blurRadius: 8,
+          offset: const Offset(0, 3),
+        ),
+      ],
     ),
-    padding: const EdgeInsets.all(4),
+    padding: const EdgeInsets.all(5),
     child: _previewLines(colors),
   );
 
-  // Fixed 22x18 design box scaled down, so the preview never overflows at
-  // any card width or text scale.
+  // Fixed design box scaled down. Padding is part of the box, not applied
+  // around it, so the thumbnail card can be shorter than a real card without
+  // the lines spilling out of it.
   Widget _previewLines(AppColors colors) => FittedBox(
-    fit: BoxFit.contain,
+    fit: BoxFit.scaleDown,
     child: SizedBox(
       width: 34,
-      height: 22,
+      // 4 + 3 + 3 + 3 + 6 = 19: the box must be at least as tall as the stack
+      // it holds, or the Column overflows by a pixel.
+      height: 19,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -493,19 +568,24 @@ class AppearancePreview extends StatelessWidget {
   );
 }
 
-class _PreviewDot extends StatelessWidget {
-  const _PreviewDot({required this.color, required this.size});
+/// Soft colour field used inside the appearance thumbnail.
+class _Dot extends StatelessWidget {
+  const _Dot({required this.color, required this.size});
 
   final Color color;
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.55),
-      shape: BoxShape.circle,
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [color.withValues(alpha: 0.85), color.withValues(alpha: 0)],
+        ),
+      ),
     ),
   );
 }

@@ -168,7 +168,7 @@ class AppSheetBody extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: (iconColor ?? colors.primary).withValues(alpha: 0.13),
+                color: colors.soft(iconColor ?? colors.primary),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, size: 28, color: iconColor ?? colors.primary),

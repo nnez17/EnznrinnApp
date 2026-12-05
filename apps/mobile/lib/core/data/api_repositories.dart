@@ -68,6 +68,21 @@ class BalanceApi {
   }
 }
 
+/// The savings home payload: balance + recent transactions + target +
+/// wishlist + diary in a single request.
+class DashboardApi {
+  DashboardApi(this._client);
+  final ApiClient _client;
+
+  Future<Dashboard> get({int recent = 10}) async {
+    final data = await _client.get<Map<String, dynamic>>(
+      '/dashboard',
+      query: {'recent': recent},
+    );
+    return Dashboard.fromJson(data);
+  }
+}
+
 class TargetsApi {
   TargetsApi(this._client);
   final ApiClient _client;

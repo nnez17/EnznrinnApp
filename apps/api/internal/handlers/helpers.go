@@ -42,17 +42,5 @@ func bindError(err error) *apperr.AppError {
 
 // userIDForName resolves the legacy user-name field to a users.id (0 = unassigned).
 func (h *Handler) userIDForName(c *gin.Context, name string) (int, error) {
-	if name == "" {
-		return 0, nil
-	}
-	users, err := h.svc.ListUsers(c.Request.Context())
-	if err != nil {
-		return 0, err
-	}
-	for _, u := range users {
-		if u.Name == name {
-			return u.ID, nil
-		}
-	}
-	return 0, apperr.Validation("User tidak ditemukan.")
+	return h.svc.UserIDByName(c.Request.Context(), name)
 }

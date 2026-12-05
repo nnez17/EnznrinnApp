@@ -9,7 +9,9 @@ import 'package:enznrinn/core/design/tokens/app_spacing.dart';
 import 'package:enznrinn/core/design/tokens/app_typography.dart';
 import 'package:enznrinn/core/design/tokens/user_style.dart';
 import 'package:enznrinn/core/design/widgets/app_action_sheet.dart';
+import 'package:enznrinn/core/design/widgets/app_button.dart';
 import 'package:enznrinn/core/design/widgets/app_scaffold.dart';
+import 'package:enznrinn/core/design/widgets/app_skeleton.dart';
 import 'package:enznrinn/core/models/models.dart';
 import 'package:enznrinn/core/utils/formatters.dart';
 import 'package:enznrinn/features/savings/presentation/widgets/transaction_row.dart';
@@ -73,11 +75,14 @@ class _SavingsHistoryScreenState extends ConsumerState<SavingsHistoryScreen> {
             compact: true,
             onBack: () => context.pop(),
           ),
-          _SummaryStrip(
-            income: history.value?.summary.income ?? 0,
-            expense: history.value?.summary.expense ?? 0,
-            balance: history.value?.summary.balance ?? 0,
-          ),
+          if (history.hasValue)
+            _SummaryStrip(
+              income: history.value!.summary.income,
+              expense: history.value!.summary.expense,
+              balance: history.value!.summary.balance,
+            )
+          else
+            const _SummarySkeleton(),
           const SizedBox(height: AppSpacing.md),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -117,32 +122,55 @@ class _SavingsHistoryScreenState extends ConsumerState<SavingsHistoryScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          if ((history.value?.items ?? const <Transaction>[]).isEmpty)
-            const AppEmptyState(
-              icon: CupertinoIcons.search_circle,
-              title: 'Tidak ada transaksi',
-              message: 'Coba ubah filter atau tambah transaksi baru.',
+          if (history.isLoading)
+            const _HistorySkeleton()
+          else if (history.hasError)
+            AppSurface(
+              radius: AppRadius.large,
+              child: AppEmptyState(
+                icon: CupertinoIcons.exclamationmark_triangle,
+                title: 'Gagal memuat riwayat',
+                message: '${history.error}',
+                action: AppButton(
+                  title: 'Coba lagi',
+                  variant: AppButtonVariant.outline,
+                  size: AppButtonSize.small,
+                  onPressed: () => ref.invalidate(historyProvider),
+                ),
+              ),
+            )
+          else if (history.value!.items.isEmpty)
+            const AppSurface(
+              radius: AppRadius.large,
+              child: AppEmptyState(
+                icon: CupertinoIcons.search_circle,
+                title: 'Tidak ada transaksi',
+                message: 'Coba ubah filter atau tambah transaksi baru.',
+                compact: true,
+              ),
             )
           else
-            AppGroupedSurface(
-              radius: AppRadius.large,
-              children: [
-                for (final (i, tx)
-                    in (history.value?.items ?? const <Transaction>[]).indexed) ...[
-                  if (i > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(left: AppSpacing.base),
-                      child: Container(
-                        height: 0.5,
-                        color: colors.separator,
+            AppFadeIn(
+              child: AppGroupedSurface(
+                radius: AppRadius.large,
+                blur: false,
+                children: [
+                  for (final (i, tx) in history.value!.items.indexed) ...[
+                    if (i > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(left: AppSpacing.base),
+                        child: Container(
+                          height: 0.5,
+                          color: colors.separator,
+                        ),
                       ),
+                    TransactionRow(
+                      transaction: tx,
+                      onLongPress: () => _confirmDelete(tx),
                     ),
-                  TransactionRow(
-                    transaction: tx,
-                    onLongPress: () => _confirmDelete(tx),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
         ],
       ),
@@ -199,4 +227,65 @@ class _SummaryStrip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Placeholder rows that mirror a transaction row, so the list does not jump
+/// when the page lands.
+class _HistorySkeleton extends StatelessWidget {
+  const _HistorySkeleton();
+
+  @override
+  Widget build(BuildContext context) => SkeletonScope(
+    child: Column(
+      children: [
+        for (var i = 0; i < 6; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.base),
+          const Row(
+            children: [
+              SkeletonBox.circle(size: 30),
+              SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(width: 140, height: 12, radius: 6),
+                    SizedBox(height: 6),
+                    SkeletonBox(width: 86, height: 10, radius: 5),
+                  ],
+                ),
+              ),
+              SkeletonBox(width: 78, height: 14, radius: 6),
+            ],
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+class _SummarySkeleton extends StatelessWidget {
+  const _SummarySkeleton();
+
+  @override
+  Widget build(BuildContext context) => SkeletonScope(
+    child: AppSurface(
+      radius: AppRadius.large,
+      blur: false,
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      child: Row(
+        children: [
+          for (var i = 0; i < 3; i++)
+            const Expanded(
+              child: Column(
+                children: [
+                  SkeletonBox(width: 54, height: 9, radius: 5),
+                  SizedBox(height: 7),
+                  SkeletonBox(width: 72, height: 13, radius: 6),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }

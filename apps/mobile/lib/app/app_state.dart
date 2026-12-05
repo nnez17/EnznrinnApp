@@ -31,20 +31,19 @@ class AppSettings {
     AppAppearance? appearance,
     bool? blurEnabled,
     UserName? currentUser,
-  }) =>
-      AppSettings(
-        themeMode: themeMode ?? this.themeMode,
-        appearance: appearance ?? this.appearance,
-        blurEnabled: blurEnabled ?? this.blurEnabled,
-        currentUser: currentUser ?? this.currentUser,
-      );
+  }) => AppSettings(
+    themeMode: themeMode ?? this.themeMode,
+    appearance: appearance ?? this.appearance,
+    blurEnabled: blurEnabled ?? this.blurEnabled,
+    currentUser: currentUser ?? this.currentUser,
+  );
 
   factory AppSettings.fromStore(PreferencesStore store) => AppSettings(
-        themeMode: store.readTheme(),
-        appearance: store.readAppearance(),
-        blurEnabled: store.readBlurEnabled(),
-        currentUser: UserName.fromServer(store.readUserName()),
-      );
+    themeMode: store.readTheme(),
+    appearance: store.readAppearance(),
+    blurEnabled: store.readBlurEnabled(),
+    currentUser: UserName.fromServer(store.readUserName()),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -59,53 +58,71 @@ class AppSettings {
       Object.hash(themeMode, appearance, blurEnabled, currentUser);
 }
 
+/// How far the savings home has got loading its one dashboard request.
+enum LoadPhase {
+  /// Nothing requested yet.
+  idle,
+
+  /// First load: the screen shows skeletons.
+  firstLoad,
+
+  /// A refresh over data that is already on screen: data stays, a hairline
+  /// progress bar shows.
+  refreshing,
+
+  done,
+  failed,
+}
+
 /// Aggregate savings state owned by the savings controller.
 @immutable
 class SavingsState {
   const SavingsState({
-    this.transactions = const [],
+    this.recent = const [],
     this.balance = Balance.zero,
     this.target,
     this.wishlist = const [],
     this.diary = const [],
-    this.isLoading = false,
-    this.isOnline = false,
+    this.phase = LoadPhase.idle,
     this.lastSynced,
     this.error,
   });
 
-  final List<Transaction> transactions;
+  /// The dashboard's recent transactions (server-limited, newest first).
+  final List<Transaction> recent;
   final Balance balance;
   final SavingsTarget? target;
   final List<WishlistItem> wishlist;
   final List<DiaryEntry> diary;
-  final bool isLoading;
-  final bool isOnline;
+
+  final LoadPhase phase;
   final DateTime? lastSynced;
   final String? error;
 
+  bool get isLoading =>
+      phase == LoadPhase.firstLoad || phase == LoadPhase.refreshing;
+  bool get isFirstLoad => phase == LoadPhase.firstLoad;
+  bool get hasData => lastSynced != null;
+
   SavingsState copyWith({
-    List<Transaction>? transactions,
+    List<Transaction>? recent,
     Balance? balance,
     SavingsTarget? target,
     bool clearTarget = false,
     List<WishlistItem>? wishlist,
     List<DiaryEntry>? diary,
-    bool? isLoading,
-    bool? isOnline,
+    LoadPhase? phase,
     DateTime? lastSynced,
     String? error,
     bool clearError = false,
-  }) =>
-      SavingsState(
-        transactions: transactions ?? this.transactions,
-        balance: balance ?? this.balance,
-        target: clearTarget ? null : (target ?? this.target),
-        wishlist: wishlist ?? this.wishlist,
-        diary: diary ?? this.diary,
-        isLoading: isLoading ?? this.isLoading,
-        isOnline: isOnline ?? this.isOnline,
-        lastSynced: lastSynced ?? this.lastSynced,
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => SavingsState(
+    recent: recent ?? this.recent,
+    balance: balance ?? this.balance,
+    target: clearTarget ? null : (target ?? this.target),
+    wishlist: wishlist ?? this.wishlist,
+    diary: diary ?? this.diary,
+    phase: phase ?? this.phase,
+    lastSynced: lastSynced ?? this.lastSynced,
+    error: clearError ? null : (error ?? this.error),
+  );
 }

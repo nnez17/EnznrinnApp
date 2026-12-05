@@ -90,34 +90,104 @@ func (s *Service) DeleteTarget(ctx context.Context, id string) error {
 // ListHistory filters transactions by type/user and returns the totals strip.
 // Filtering lives here so the client keeps no aggregation logic (PRD §8).
 func (s *Service) ListHistory(ctx context.Context, txType, user string) (models.HistoryPage, error) {
-	all, err := s.repo.ListTransactions(ctx)
-	if err != nil {
+	// Filter and balance run concurrently: two round trips become one wait.
+	type result struct {
+		items []models.Transaction
+		bal   models.Balance
+		err   error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		items, err := s.repo.ListHistory(ctx, txType, user)
+		if err != nil {
+			ch <- result{err: err}
+			return
+		}
+		bal, err := s.repo.GetBalance(ctx)
+		ch <- result{items: items, bal: bal, err: err}
+	}()
+	res := <-ch
+	if res.err != nil {
 		return models.HistoryPage{}, apperr.Database()
 	}
+	if res.items == nil {
+		res.items = []models.Transaction{}
+	}
+	return models.HistoryPage{
+		Items: res.items,
+		Summary: models.HistorySummary{
+			Income:  res.bal.TotalIncome,
+			Expense: res.bal.TotalExpense,
+			Balance: res.bal.Balance,
+		},
+		Total: len(res.items),
+	}, nil
+}
+
+// Dashboard loads the savings home in one request. The independent queries run
+// concurrently on the pool; recent rows are LIMITed in SQL. Balance is fetched
+// first because targets derive their progress from it.
+func (s *Service) Dashboard(ctx context.Context, recentLimit int) (models.Dashboard, error) {
 	bal, err := s.repo.GetBalance(ctx)
 	if err != nil {
-		return models.HistoryPage{}, apperr.Database()
+		return models.Dashboard{}, apperr.Database()
 	}
 
-	items := make([]models.Transaction, 0, len(all))
-	for _, t := range all {
-		if txType != "" && t.Type != txType {
-			continue
+	var (
+		recent   []models.Transaction
+		targets  []models.Target
+		wishlist []models.WishlistItem
+		diary    []models.DiaryEntry
+	)
+	errs := make(chan error, 4)
+	go func() {
+		var err error
+		recent, err = s.repo.ListRecentTransactions(ctx, recentLimit)
+		errs <- err
+	}()
+	go func() {
+		var err error
+		targets, err = s.repo.ListTargets(ctx, bal.Balance)
+		errs <- err
+	}()
+	go func() {
+		var err error
+		wishlist, err = s.repo.ListWishlist(ctx)
+		errs <- err
+	}()
+	go func() {
+		var err error
+		diary, err = s.repo.ListDiary(ctx)
+		errs <- err
+	}()
+	for range 4 {
+		if err := <-errs; err != nil {
+			return models.Dashboard{}, apperr.Database()
 		}
-		if user != "" && t.User != user {
-			continue
-		}
-		items = append(items, t)
 	}
 
-	return models.HistoryPage{
-		Items: items,
-		Summary: models.HistorySummary{
-			Income:  bal.TotalIncome,
-			Expense: bal.TotalExpense,
-			Balance: bal.Balance,
-		},
-		Total: len(items),
+	for i := range targets {
+		s.deriveTarget(&targets[i])
+	}
+	if recent == nil {
+		recent = []models.Transaction{}
+	}
+	if wishlist == nil {
+		wishlist = []models.WishlistItem{}
+	}
+	if diary == nil {
+		diary = []models.DiaryEntry{}
+	}
+	var target *models.Target
+	if len(targets) > 0 {
+		target = &targets[0]
+	}
+	return models.Dashboard{
+		Balance:  bal,
+		Recent:   recent,
+		Target:   target,
+		Wishlist: wishlist,
+		Diary:    diary,
 	}, nil
 }
 
@@ -145,6 +215,21 @@ func (s *Service) ListUsers(ctx context.Context) ([]models.User, error) {
 		return nil, apperr.Database()
 	}
 	return out, nil
+}
+
+// UserIDByName resolves a display name to users.id (0 = unassigned).
+func (s *Service) UserIDByName(ctx context.Context, name string) (int, error) {
+	if name == "" {
+		return 0, nil
+	}
+	id, err := s.repo.UserIDByName(ctx, name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, apperr.Validation("User tidak ditemukan.")
+	}
+	if err != nil {
+		return 0, apperr.Database()
+	}
+	return id, nil
 }
 
 func (s *Service) GetUser(ctx context.Context, id int) (models.User, error) {

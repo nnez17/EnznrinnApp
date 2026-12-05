@@ -198,7 +198,7 @@ class _TargetHint extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.13),
+              color: colors.soft(accent),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, size: 21, color: accent),

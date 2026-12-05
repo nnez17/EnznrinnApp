@@ -16,6 +16,7 @@ import (
 	"enznrinn/api/internal/config"
 	"enznrinn/api/internal/database"
 	"enznrinn/api/internal/handlers"
+	"enznrinn/api/internal/middleware"
 	"enznrinn/api/internal/repositories"
 	"enznrinn/api/internal/routes"
 	"enznrinn/api/internal/services"
@@ -38,7 +39,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           r,
+		Handler:           middleware.Gzip(r),
 		ReadHeaderTimeout: 10 * time.Second, // Slowloris guard
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

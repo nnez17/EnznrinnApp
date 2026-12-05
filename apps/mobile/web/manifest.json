@@ -1,0 +1,12 @@
+{
+  "name": "Enznrinn",
+  "short_name": "Enznrinn",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#F2F2F7",
+  "theme_color": "#007AFF",
+  "description": "Tabungan, wishlist, diary, dan pelacak siklus.",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false,
+  "icons": []
+}
