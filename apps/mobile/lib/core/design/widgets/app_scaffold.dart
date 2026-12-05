@@ -5,122 +5,18 @@ import 'package:enznrinn/core/design/styles/app_theme.dart';
 import 'package:enznrinn/core/design/tokens/app_spacing.dart';
 import 'package:enznrinn/core/design/tokens/app_typography.dart';
 
-/// Ambient background behind every screen.
+/// Screen background behind every screen.
 ///
-/// Glass only reads as glass when there is something to refract: on a flat
-/// `#F2F2F7`/`#000000` fill a blurred slab looks like a slightly-off rectangle.
-/// These are large, low-opacity colour fields painted with gradients (no blur
-/// filter, no shader) so the cost is one paint pass — the backdrop filters above
-/// them then have real colour to smear.
-///
-/// In dark mode the fields are warmer and dimmer: pure black swallows a blur,
-/// so a faint tint is what makes the material visible at all.
+/// Solid theme background (`colors.background`) with no decorative gradients.
 class AmbientBackdrop extends StatelessWidget {
   const AmbientBackdrop({super.key, required this.child, this.intensity = 1});
 
   final Widget child;
-
-  /// 0 flattens the backdrop (used by the appearance previews).
   final double intensity;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = context.theme;
-    final colors = theme.colors;
-    final dark = colors.isDark;
-
-    if (intensity <= 0 || !theme.usesGlassSurfaces) {
-      return ColoredBox(color: colors.background, child: child);
-    }
-
-    final primary = colors.primary;
-    final secondary = colors.secondary;
-    final warm = colors.isDark ? colors.primary : colors.warning;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(color: colors.background),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: Stack(
-                children: [
-                  // Top-left: the theme accent, the colour the glass picks up
-                  // most, so it sits where headers float.
-                  Positioned(
-                    left: -140,
-                    top: -180,
-                    child: _Field(
-                      size: 500,
-                      color: primary.withValues(
-                        alpha: (dark ? 0.34 : 0.26) * intensity,
-                      ),
-                    ),
-                  ),
-                  // Right: secondary, to give the top edge a second hue.
-                  Positioned(
-                    right: -170,
-                    top: 20,
-                    child: _Field(
-                      size: 430,
-                      color: secondary.withValues(
-                        alpha: (dark ? 0.18 : 0.12) * intensity,
-                      ),
-                    ),
-                  ),
-                  // Bottom: warm bounce, behind the floating navigation bar.
-                  Positioned(
-                    left: 20,
-                    right: -80,
-                    bottom: -220,
-                    child: _Field(
-                      size: 560,
-                      color: warm.withValues(
-                        alpha: (dark ? 0.20 : 0.18) * intensity,
-                      ),
-                    ),
-                  ),
-                  // A mid-screen band: cards in the middle of a long list would
-                  // otherwise float over a flat area with nothing to refract.
-                  Positioned(
-                    left: -60,
-                    top: 360,
-                    child: _Field(
-                      size: 320,
-                      color: (dark ? secondary : primary).withValues(
-                        alpha: (dark ? 0.30 : 0.20) * intensity,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Positioned.fill(child: child),
-        ],
-      ),
-    );
-  }
-}
-
-class _Field extends StatelessWidget {
-  const _Field({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      gradient: RadialGradient(
-        colors: [color, color.withValues(alpha: 0)],
-        stops: const [0, 1],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      ColoredBox(color: context.colors.background, child: child);
 }
 
 /// Screen background + ambient light. Feature screens own their scroll view and

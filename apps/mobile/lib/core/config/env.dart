@@ -28,7 +28,7 @@ abstract final class Env {
   /// shows the retry state instead of a spinner forever.
   static const Duration requestTimeout = Duration(seconds: 12);
 
-  static const String appVersion = '2.0.1';
+  static const String appVersion = '2.0.2';
 
   /// Native APK update channel (GitHub release assets).
   static const String releaseRepo = 'nnez17/EnznrinnApp';

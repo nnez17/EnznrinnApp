@@ -6,13 +6,19 @@ import 'package:enznrinn/core/design/tokens/app_shadows.dart';
 import 'package:enznrinn/core/design/tokens/app_spacing.dart';
 import 'package:enznrinn/core/design/tokens/glass_tokens.dart';
 
+/// Soft floating drop shadow matching `liquid_glass_renderer`'s iOS 27 preset.
+const List<BoxShadow> _liquidGlassShadows = [
+  BoxShadow(color: Color(0x1F000000), blurRadius: 24, offset: Offset(0, 8)),
+];
+
 /// Liquid Glass — iOS-27-style translucent material powered by
-/// `liquid_glass_renderer`.
+/// `liquid_glass_renderer` (`whynotmake-it/flutter_liquid_glass`).
 ///
-/// Renders real refraction, frost, directional highlights, and bevels where
-/// Impeller + Flutter GPU are available, and uses the package's `FakeGlass`
-/// fallback otherwise. When blur is disabled by the user (`blurEnabled == false`),
-/// it falls back to a clean, readable opaque surface.
+/// Uses the package's fitted `LiquidGlassSettings.ios27Regular` and
+/// `LiquidGlassAppearance.ios27Regular` presets so refraction, frost, glint,
+/// bevel contour, and inner shadow match Apple's iOS 27 glass. Falls back to
+/// `FakeGlass` automatically when Impeller/Flutter GPU are unavailable, or to a
+/// clean opaque surface when [blurEnabled] is false.
 class LiquidGlassSurface extends StatelessWidget {
   const LiquidGlassSurface({
     super.key,
@@ -25,6 +31,7 @@ class LiquidGlassSurface extends StatelessWidget {
     this.highlight = true,
     this.shadow = true,
     this.grouped = false,
+    this.interactive = false,
   });
 
   final Widget child;
@@ -32,6 +39,7 @@ class LiquidGlassSurface extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
 
   /// Optional override for tinted glass (e.g. primary-tinted controls).
+  /// When null, uses the pure neutral iOS 27 regular appearance.
   final Color? tint;
   final BorderRadius? borderRadius;
   final bool? blurEnabled;
@@ -46,13 +54,15 @@ class LiquidGlassSurface extends StatelessWidget {
   /// inside an ancestor [LiquidGlassBlendGroup] + [LiquidGlassLayer].
   final bool grouped;
 
+  /// Adds `LiquidStretch` and `GlassGlow` touch feedback.
+  final bool interactive;
+
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
     final colors = theme.colors;
-    final glass = theme.glass;
-    final brightness = colors.brightness;
     final dark = colors.isDark;
+    final brightness = colors.brightness;
     final effectiveRadius = borderRadius?.topLeft.x ?? radius;
     final allowBlur = blurEnabled ?? theme.appearance.blurEnabled;
     final r = borderRadius ?? BorderRadius.all(Radius.circular(effectiveRadius));
@@ -87,44 +97,43 @@ class LiquidGlassSurface extends StatelessWidget {
       );
     }
 
-    final tintAmount = glass.tintOpacity(colors).clamp(0.0, 1.0);
-    final settings = LiquidGlassSettings.ios27Regular(
-      brightness: brightness,
-      tintAmount: tintAmount,
-    );
-
-    final accentTint = tint ?? colors.primary;
-    final appearance = LiquidGlassAppearance.ios27Regular(
-      brightness: brightness,
-      tint: accentTint.withValues(alpha: dark ? 0.16 : 0.08),
-    );
+    final settings = LiquidGlassSettings.ios27Regular(brightness: brightness);
+    final appearance = tint == null
+        ? LiquidGlassAppearance.ios27Regular(brightness: brightness)
+        : LiquidGlassAppearance.ios27Regular(
+            brightness: brightness,
+            tint: tint!.withValues(alpha: dark ? 0.28 : 0.18),
+          );
 
     final shape = LiquidRoundedSuperellipse(borderRadius: effectiveRadius);
-    final shadows = shadow
-        ? AppShadows.glass(
-            colors,
-            opacity: glass.shadowOpacity(colors),
-            blurRadius: dark ? 30 : 24,
-            offsetY: dark ? 14 : 10,
-          )
-        : AppShadows.none;
-    final body = Padding(padding: padding ?? EdgeInsets.zero, child: child);
+    final shadows = shadow ? _liquidGlassShadows : AppShadows.none;
+    Widget body = Padding(padding: padding ?? EdgeInsets.zero, child: child);
 
-    if (grouped) {
-      return LiquidGlass.grouped(
-        shape: shape,
-        appearance: appearance,
-        shadows: shadows,
-        child: body,
+    if (interactive) {
+      body = GlassGlowLayer(
+        child: GlassGlow(glowColor: const Color(0x29FFFFFF), child: body),
       );
     }
 
-    return LiquidGlass.auto(
-      settings: settings,
-      appearance: appearance,
-      shape: shape,
-      shadows: shadows,
-      child: body,
-    );
+    final Widget glass = grouped
+        ? LiquidGlass.grouped(
+            shape: shape,
+            appearance: appearance,
+            shadows: shadows,
+            child: body,
+          )
+        : LiquidGlass.auto(
+            settings: settings,
+            appearance: appearance,
+            shape: shape,
+            useBackdropGroup: BackdropGroup.of(context) != null,
+            shadows: shadows,
+            child: body,
+          );
+
+    if (interactive) {
+      return LiquidStretch(child: glass);
+    }
+    return glass;
   }
 }

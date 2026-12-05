@@ -79,12 +79,11 @@ class _SheetHost extends StatelessWidget {
       panel = LiquidGlass.auto(
         settings: LiquidGlassSettings.ios27Regular(
           brightness: colors.brightness,
-          tintAmount: theme.glass.tintOpacity(colors).clamp(0.0, 1.0),
         ),
         appearance: LiquidGlassAppearance.ios27Regular(
           brightness: colors.brightness,
-          tint: colors.primary.withValues(alpha: colors.isDark ? 0.14 : 0.08),
         ),
+        useBackdropGroup: BackdropGroup.of(context) != null,
         shape: const LiquidRoundedSuperellipse(borderRadius: AppRadius.xl),
         child: sheetBody,
       );
