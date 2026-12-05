@@ -1,8 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/widget_previews.dart';
 
 import 'package:enznrinn/core/design/styles/app_theme.dart';
 import 'package:enznrinn/core/design/tokens/app_spacing.dart';
 import 'package:enznrinn/core/design/tokens/app_typography.dart';
+import 'package:enznrinn/core/design/tokens/glass_tokens.dart';
 import 'package:enznrinn/core/models/models.dart';
 import 'package:enznrinn/core/utils/formatters.dart';
 
@@ -227,3 +229,29 @@ class _Orb extends StatelessWidget {
         ),
       );
 }
+
+const _sampleBalance = Balance(
+  current: 4250000,
+  totalIncome: 6500000,
+  totalExpense: 2250000,
+  todayIncome: 250000,
+  todayExpense: 75000,
+);
+
+@Preview(group: 'Savings', name: 'BalanceCard (Light)')
+Widget previewBalanceCardLight() => AppThemeScope(
+      theme: AppTheme.resolve(AppThemeMode.light, AppAppearance.modernIOS),
+      child: const Padding(
+        padding: EdgeInsets.all(16),
+        child: SizedBox(width: 360, child: BalanceCard(balance: _sampleBalance)),
+      ),
+    );
+
+@Preview(group: 'Savings', name: 'BalanceCard (Kharin)')
+Widget previewBalanceCardKharin() => AppThemeScope(
+      theme: AppTheme.resolve(AppThemeMode.kharin, AppAppearance.modernIOS),
+      child: const Padding(
+        padding: EdgeInsets.all(16),
+        child: SizedBox(width: 360, child: BalanceCard(balance: _sampleBalance)),
+      ),
+    );

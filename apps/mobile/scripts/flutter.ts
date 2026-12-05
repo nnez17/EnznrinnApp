@@ -38,7 +38,14 @@ if (!flutter) {
   process.exit(1);
 }
 
-const result = spawnSync(flutter, process.argv.slice(2), {
+const args = process.argv.slice(2);
+const subcmd = args[0];
+const hasApiDefine = args.some((a) => a.startsWith("--dart-define=API_URL="));
+if ((subcmd === "run" || subcmd === "build") && env.API_URL && !hasApiDefine) {
+  args.push(`--dart-define=API_URL=${env.API_URL}`);
+}
+
+const result = spawnSync(flutter, args, {
   stdio: "inherit",
   shell: isWin,
   env,

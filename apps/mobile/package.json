@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build": "bun scripts/flutter.ts build apk --debug",
+    "build:release": "bun scripts/flutter.ts build apk --release",
     "check": "bun scripts/flutter.ts analyze",
     "test": "bun scripts/flutter.ts test",
     "dev": "bun scripts/flutter.ts run"

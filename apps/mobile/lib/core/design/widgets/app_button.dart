@@ -1,8 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/widget_previews.dart';
 
 import 'package:enznrinn/core/design/styles/app_theme.dart';
 import 'package:enznrinn/core/design/tokens/app_spacing.dart';
 import 'package:enznrinn/core/design/tokens/app_typography.dart';
+import 'package:enznrinn/core/design/tokens/glass_tokens.dart';
 import 'package:enznrinn/core/design/effects/glass_surfaces.dart';
 
 enum AppButtonVariant { primary, secondary, outline, ghost, danger, glass }
@@ -205,3 +207,33 @@ class _AppButtonState extends State<AppButton>
     );
   }
 }
+
+@Preview(group: 'Design System', name: 'AppButton Variants')
+Widget previewAppButtonVariants() => AppThemeScope(
+      theme: AppTheme.resolve(AppThemeMode.light, AppAppearance.modernIOS),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            AppButton(title: 'Primary', onPressed: () {}),
+            AppButton(
+              title: 'Secondary',
+              variant: AppButtonVariant.secondary,
+              onPressed: () {},
+            ),
+            AppButton(
+              title: 'Outline',
+              variant: AppButtonVariant.outline,
+              onPressed: () {},
+            ),
+            AppButton(
+              title: 'Danger',
+              variant: AppButtonVariant.danger,
+              onPressed: () {},
+            ),
+          ],
+        ),
+      ),
+    );
